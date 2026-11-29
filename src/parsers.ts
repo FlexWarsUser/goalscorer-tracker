@@ -6,65 +6,6 @@ const BROWSER_HEADERS = {
   Accept: "application/json, text/html, */*",
 };
 
-async function fetch365Goals(
-  matchKey: string,
-  homeTeam: string,
-  awayTeam: string,
-  sourceUrls: Record<string, string>
-): Promise<RawGoalEvent[]> {
-  const gameId = sourceUrls["365scores_game_id"] || matchKey.match(/_365_(\d+)$/)?.[1];
-  if (!gameId) return [];
-
-  try {
-    const res = await fetch(`https://webws.365scores.com/web/game/?gameId=${gameId}`, {
-      headers: BROWSER_HEADERS,
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) return [];
-    const data = (await res.json()) as {
-      game?: {
-        homeCompetitor?: { id?: number };
-        awayCompetitor?: { id?: number };
-        events?: Array<{
-          competitorId?: number;
-          gameTime?: number;
-          playerName?: string;
-          eventType?: { id?: number; subTypeId?: number; name?: string };
-        }>;
-      };
-    };
-
-    const game = data.game;
-    if (!game || !Array.isArray(game.events)) return [];
-    const homeId = game.homeCompetitor?.id;
-
-    let hSeq = 0;
-    let aSeq = 0;
-    const goals: RawGoalEvent[] = [];
-
-    for (const ev of game.events) {
-      if (ev.eventType?.id !== 1) continue;
-      const isHome = ev.competitorId === homeId;
-      const isOwnGoal =
-        ev.eventType?.subTypeId === 2 ||
-        /own/i.test(ev.eventType?.name ?? "") ||
-        /\(og\)/i.test(ev.playerName ?? "");
-
-      goals.push({
-        scoringTeam: isHome ? homeTeam : awayTeam,
-        goalSeq: isHome ? ++hSeq : ++aSeq,
-        minute: Number(ev.gameTime ?? 0),
-        rawScorer: String(ev.playerName ?? "Pending"),
-        isOwnGoal,
-      });
-    }
-
-    return goals;
-  } catch {
-    return [];
-  }
-}
-
 interface LivescoreIncidentItem {
   Min?: number;
   Nm?: number;
@@ -128,44 +69,49 @@ async function fetchLivescoreGoals(
   }
 }
 
-async function fetchHtmlFeedGoals(
-  endpoint: string,
+async function fetchBesoccerGoals(
   homeTeam: string,
-  awayTeam: string
+  awayTeam: string,
+  sourceUrls: Record<string, string>
 ): Promise<RawGoalEvent[]> {
-  if (!endpoint) return [];
+  const matchUrl = sourceUrls.besoccer_match_url;
+  if (!matchUrl || !matchUrl.startsWith("http")) return [];
+
   try {
-    const res = await fetch(endpoint, {
+    const res = await fetch(matchUrl, {
       headers: BROWSER_HEADERS,
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return [];
     const html = await res.text();
 
-    const jsonMatch = html.match(/"goals"\s*:\s*(\[[\s\S]*?\])/);
-    if (jsonMatch) {
-      const parsed = JSON.parse(jsonMatch[1]) as Array<{
-        team?: string;
-        minute?: number;
-        scorer?: string;
-        player?: string;
-        ownGoal?: boolean;
-      }>;
-      let hSeq = 0;
-      let aSeq = 0;
-      return parsed.map((g) => {
-        const isAway = g.team === "away";
-        return {
-          scoringTeam: isAway ? awayTeam : homeTeam,
-          goalSeq: isAway ? ++aSeq : ++hSeq,
-          minute: Number(g.minute ?? 0),
-          rawScorer: String(g.scorer ?? g.player ?? "Pending"),
-          isOwnGoal: Boolean(g.ownGoal),
-        };
-      });
+    // Extract goal minutes and player names from BeSoccer match timeline HTML
+    const goalMatches: Array<{ minute: number; scorer: string; isAway: boolean; isOwnGoal: boolean }> = [];
+    const rowRe = /class="[^"]*(?:minute|time)[^"]*"[^>]*>\s*(\d{1,3}(?:\+\d{1,2})?)'?\s*<[\s\S]*?href="[^"]*\/player\/[^"]+"[^>]*>([^<]+)<\/a>/gi;
+    let m: RegExpExecArray | null;
+    while ((m = rowRe.exec(html)) !== null) {
+      const min = parseInt(m[1].split("+")[0], 10);
+      const scorer = m[2].replace(/\s+/g, " ").trim();
+      const context = m[0].toLowerCase();
+      if (!Number.isNaN(min) && scorer.length > 1) {
+        goalMatches.push({
+          minute: min,
+          scorer,
+          isAway: context.includes("right") || context.includes("away"),
+          isOwnGoal: /\b(og|own goal|p\.p\.)\b/i.test(context) || /\(og\)/i.test(scorer),
+        });
+      }
     }
 
-    return [];
+    let hSeq = 0;
+    let aSeq = 0;
+    return goalMatches.map((g) => ({
+      scoringTeam: g.isAway ? awayTeam : homeTeam,
+      goalSeq: g.isAway ? ++aSeq : ++hSeq,
+      minute: g.minute,
+      rawScorer: g.scorer,
+      isOwnGoal: g.isOwnGoal,
+    }));
   } catch {
     return [];
   }
@@ -178,11 +124,11 @@ export async function extractSourceGoals(
   awayTeam: string,
   sourceUrls: Record<string, string>
 ): Promise<RawGoalEvent[]> {
-  if (source === "365scores") {
-    return fetch365Goals(matchKey, homeTeam, awayTeam, sourceUrls);
-  }
   if (source === "livescore") {
     return fetchLivescoreGoals(homeTeam, awayTeam, sourceUrls);
   }
-  return fetchHtmlFeedGoals(sourceUrls[source] ?? "", homeTeam, awayTeam);
+  if (source === "besoccer") {
+    return fetchBesoccerGoals(homeTeam, awayTeam, sourceUrls);
+  }
+  return [];
 }

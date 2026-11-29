@@ -8,12 +8,6 @@ export interface LeagueConfig {
   sources: Record<string, string>;
 }
 
-interface Scores365Game {
-  id?: number;
-  startTime?: string;
-  competitors?: Array<{ name?: string }>;
-}
-
 interface LivescoreEvent {
   Eid?: string;
   Esd?: number;
@@ -30,17 +24,31 @@ interface LivescoreStage {
   Events?: LivescoreEvent[];
 }
 
+interface ExternalMatchLink {
+  home: string;
+  away: string;
+  url: string;
+}
+
 const BROWSER_HEADERS = {
   "User-Agent":
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-  Accept: "application/json, text/plain, */*",
+  Accept: "application/json, text/html, */*",
 };
 
 function clubMatch(a: string, b: string): boolean {
-  const ca = cleanName(a).replace(/\b(fc|cf|sc|ac|as|afc|utd|united|city|town|rovers|albion|wanderers)\b/g, "").trim();
-  const cb = cleanName(b).replace(/\b(fc|cf|sc|ac|as|afc|utd|united|city|town|rovers|albion|wanderers)\b/g, "").trim();
+  const norm = (s: string) =>
+    cleanName(s)
+      .replace(/\b(fc|cf|sc|ac|as|afc|utd|united|city|town|rovers|albion|wanderers|1907|1899|04)\b/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  const ca = norm(a);
+  const cb = norm(b);
   if (!ca || !cb) return false;
-  return ca === cb || ca.includes(cb) || cb.includes(ca);
+  if (ca === cb || ca.includes(cb) || cb.includes(ca)) return true;
+  const wa = ca.split(" ")[0];
+  const wb = cb.split(" ")[0];
+  return wa.length >= 4 && wa === wb;
 }
 
 function matchLeagueByStage(stage: LivescoreStage, leagues: LeagueConfig[]): LeagueConfig | null {
@@ -97,33 +105,36 @@ function parseEsdToIso(esd?: number): string {
   return new Date().toISOString();
 }
 
-function formatDmy(ts: number): string {
-  const d = new Date(ts);
-  const dd = String(d.getUTCDate()).padStart(2, "0");
-  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
-  const yyyy = d.getUTCFullYear();
-  return `${dd}/${mm}/${yyyy}`;
-}
+async function fetchBesoccerMatchLinks(): Promise<ExternalMatchLink[]> {
+  const links: ExternalMatchLink[] = [];
+  const dates = [
+    new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+    new Date().toISOString().slice(0, 10),
+  ];
 
-async function fetch365Lookup(leagues: LeagueConfig[]): Promise<Scores365Game[]> {
-  const ids = leagues
-    .map((l) => l.sources["365scores"]?.match(/competitions=(\d+)/)?.[1])
-    .filter((x): x is string => Boolean(x))
-    .join(",");
-  if (!ids) return [];
-
-  const startDate = formatDmy(Date.now() - 24 * 60 * 60 * 1000);
-  const endDate = formatDmy(Date.now() + 24 * 60 * 60 * 1000);
-
-  try {
-    const url = `https://webws.365scores.com/web/games/allscores/?appTypeId=5&langId=1&timezoneName=Europe/London&userCountryId=1&competitions=${ids}&startDate=${startDate}&endDate=${endDate}`;
-    const res = await fetch(url, { headers: BROWSER_HEADERS, signal: AbortSignal.timeout(8000) });
-    if (!res.ok) return [];
-    const json = (await res.json()) as { games?: Scores365Game[] };
-    return Array.isArray(json.games) ? json.games : [];
-  } catch {
-    return [];
+  for (const d of dates) {
+    try {
+      const res = await fetch(`https://www.besoccer.com/livescore/${d}`, {
+        headers: BROWSER_HEADERS,
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) continue;
+      const html = await res.text();
+      const anchorRe = /href="(https:\/\/www\.besoccer\.com\/match\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+      let m: RegExpExecArray | null;
+      while ((m = anchorRe.exec(html)) !== null) {
+        const href = m[1];
+        const text = m[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+        const parts = text.split(/\s+-\s+|\s+vs\.?\s+/i);
+        if (parts.length >= 2 && parts[0].length > 1 && parts[1].length > 1) {
+          links.push({ home: parts[0], away: parts[1], url: href });
+        }
+      }
+    } catch {
+      // ignore timeout
+    }
   }
+  return links;
 }
 
 export async function discoverAllMatches(leagues: LeagueConfig[]): Promise<number> {
@@ -155,7 +166,7 @@ export async function discoverAllMatches(leagues: LeagueConfig[]): Promise<numbe
     }
   }
 
-  const games365 = await fetch365Lookup(leagues);
+  const besoccerLinks = await fetchBesoccerMatchLinks();
   let upserted = 0;
 
   for (const { league, ev } of matchedPairs) {
@@ -164,19 +175,15 @@ export async function discoverAllMatches(leagues: LeagueConfig[]): Promise<numbe
     const status = mapLivescoreStatus(ev.Eps);
     const kickoffUtc = parseEsdToIso(ev.Esd);
 
-    const matched365 = games365.find(
-      (g) =>
-        g.competitors &&
-        g.competitors.length >= 2 &&
-        clubMatch(g.competitors[0]?.name ?? "", homeName) &&
-        clubMatch(g.competitors[1]?.name ?? "", awayName)
+    const matchedBs = besoccerLinks.find(
+      (b) => clubMatch(b.home, homeName) && clubMatch(b.away, awayName)
     );
 
     const matchKey = `${league.code.toLowerCase()}_ls_${ev.Eid}`;
     const enrichedUrls = {
       ...league.sources,
       livescore_eid: String(ev.Eid),
-      ...(matched365?.id ? { "365scores_game_id": String(matched365.id) } : {}),
+      ...(matchedBs?.url ? { besoccer_match_url: matchedBs.url } : {}),
     };
 
     await pool.query(
