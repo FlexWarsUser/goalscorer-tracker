@@ -1,15 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "cd web && npm install && npm run build",
-  "outputDirectory": "web/dist",
-  "rewrites": [
-    {
-      "source": "/api/discrepancies",
-      "destination": "/api/discrepancies.ts"
-    },
-    {
-      "source": "/((?!api/).*)",
-      "destination": "/index.html"
-    }
-  ]
+  "outputDirectory": "web/dist"
 }
