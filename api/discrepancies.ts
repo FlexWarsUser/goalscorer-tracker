@@ -17,41 +17,45 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     let rows;
     if (league && league !== "ALL" && onlyDiscrepancies) {
       rows = await sql`
-        SELECT id, match_key, league_code, home_team, away_team, scoring_team,
-               goal_seq, minute, is_own_goal, readings, has_discrepancy,
-               first_detected_at, updated_at
-        FROM goal_discrepancies
-        WHERE league_code = ${league} AND has_discrepancy = true
-        ORDER BY has_discrepancy DESC, updated_at DESC
+        SELECT gd.id, gd.match_key, m.league_code, m.home_team, m.away_team, gd.scoring_team,
+               gd.goal_seq, gd.minute, gd.is_own_goal, gd.readings, gd.has_discrepancy,
+               gd.first_detected_at, gd.updated_at
+        FROM goal_discrepancies gd
+        JOIN matches m ON m.match_key = gd.match_key
+        WHERE m.league_code = ${league} AND gd.has_discrepancy = true
+        ORDER BY gd.has_discrepancy DESC, gd.updated_at DESC
         LIMIT 200
       `;
     } else if (league && league !== "ALL") {
       rows = await sql`
-        SELECT id, match_key, league_code, home_team, away_team, scoring_team,
-               goal_seq, minute, is_own_goal, readings, has_discrepancy,
-               first_detected_at, updated_at
-        FROM goal_discrepancies
-        WHERE league_code = ${league}
-        ORDER BY has_discrepancy DESC, updated_at DESC
+        SELECT gd.id, gd.match_key, m.league_code, m.home_team, m.away_team, gd.scoring_team,
+               gd.goal_seq, gd.minute, gd.is_own_goal, gd.readings, gd.has_discrepancy,
+               gd.first_detected_at, gd.updated_at
+        FROM goal_discrepancies gd
+        JOIN matches m ON m.match_key = gd.match_key
+        WHERE m.league_code = ${league}
+        ORDER BY gd.has_discrepancy DESC, gd.updated_at DESC
         LIMIT 200
       `;
     } else if (onlyDiscrepancies) {
       rows = await sql`
-        SELECT id, match_key, league_code, home_team, away_team, scoring_team,
-               goal_seq, minute, is_own_goal, readings, has_discrepancy,
-               first_detected_at, updated_at
-        FROM goal_discrepancies
-        WHERE has_discrepancy = true
-        ORDER BY has_discrepancy DESC, updated_at DESC
+        SELECT gd.id, gd.match_key, m.league_code, m.home_team, m.away_team, gd.scoring_team,
+               gd.goal_seq, gd.minute, gd.is_own_goal, gd.readings, gd.has_discrepancy,
+               gd.first_detected_at, gd.updated_at
+        FROM goal_discrepancies gd
+        JOIN matches m ON m.match_key = gd.match_key
+        WHERE gd.has_discrepancy = true
+        ORDER BY gd.has_discrepancy DESC, gd.updated_at DESC
         LIMIT 200
       `;
     } else {
       rows = await sql`
-        SELECT id, match_key, league_code, home_team, away_team, scoring_team,
-               goal_seq, minute, is_own_goal, readings, has_discrepancy,
-               first_detected_at, updated_at
-        FROM goal_discrepancies
-        ORDER BY has_discrepancy DESC, updated_at DESC
+        SELECT gd.id, gd.match_key, m.league_code, m.home_team, m.away_team, gd.scoring_team,
+               gd.goal_seq, gd.minute, gd.is_own_goal, gd.readings, gd.has_discrepancy,
+               gd.first_detected_at, gd.updated_at
+        FROM goal_discrepancies gd
+        JOIN matches m ON m.match_key = gd.match_key
+        ORDER BY gd.has_discrepancy DESC, gd.updated_at DESC
         LIMIT 200
       `;
     }
