@@ -1,0 +1,41 @@
+[
+  {
+    "code": "EPL",
+    "name": "Premier League",
+    "enabled": true,
+    "sources": {
+      "livescore": "https://www.livescore.com/en/football/england/premier-league/",
+      "flashscore": "https://www.flashscore.com/football/england/premier-league/",
+      "futbol24": "https://www.futbol24.com/national/England/Premier-League/",
+      "sofascore": "https://www.sofascore.com/football/england/premier-league",
+      "365scores": "https://webws.365scores.com/web/games/current/?competitions=7",
+      "besoccer": "https://www.besoccer.com/competition/premier_league"
+    }
+  },
+  {
+    "code": "EFL1",
+    "name": "Championship",
+    "enabled": true,
+    "sources": {
+      "livescore": "https://www.livescore.com/en/football/england/championship/",
+      "flashscore": "https://www.flashscore.com/football/england/championship/",
+      "futbol24": "https://www.futbol24.com/national/England/Championship/",
+      "sofascore": "https://www.sofascore.com/football/england/championship",
+      "365scores": "https://webws.365scores.com/web/games/current/?competitions=8",
+      "besoccer": "https://www.besoccer.com/competition/championship"
+    }
+  },
+  {
+    "code": "LALIGA",
+    "name": "La Liga",
+    "enabled": true,
+    "sources": {
+      "livescore": "https://www.livescore.com/en/football/spain/laliga/",
+      "flashscore": "https://www.flashscore.com/football/spain/laliga/",
+      "futbol24": "https://www.futbol24.com/national/Spain/Primera-Division/",
+      "sofascore": "https://www.sofascore.com/football/spain/laliga",
+      "365scores": "https://webws.365scores.com/web/games/current/?competitions=11",
+      "besoccer": "https://www.besoccer.com/competition/primera_division"
+    }
+  }
+]
