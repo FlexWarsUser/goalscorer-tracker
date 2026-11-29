@@ -86,8 +86,40 @@ export function App() {
     const id = window.setInterval(() => {
       loadData(true);
     }, autoRefreshSec * 1000);
+  const [clearing, setClearing] = useState(false);
+
+  const handleHardDelete = async () => {
+    if (!window.confirm("Hard delete all stored matches and goal readings from the database?")) return;
+    setClearing(true);
+    try {
+      const res = await fetch("/api/clear", { method: "DELETE" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      window.location.reload();
+    } catch (err) {
+      alert(`Hard delete failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setClearing(false);
+    }
+  };
+
     return () => window.clearInterval(id);
   }, [autoRefreshSec, league, onlyDiscrepancies]);
+  const [clearing, setClearing] = useState(false);
+
+  const handleHardDelete = async () => {
+    if (!window.confirm("Hard delete all stored matches and goal readings from the database?")) return;
+    setClearing(true);
+    try {
+      const res = await fetch("/api/clear", { method: "DELETE" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      window.location.reload();
+    } catch (err) {
+      alert(`Hard delete failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setClearing(false);
+    }
+  };
+
 
   return (
     <div style={{ maxWidth: 1120, margin: "0 auto", padding: 24, fontFamily: "system-ui, sans-serif" }}>
@@ -95,7 +127,7 @@ export function App() {
         <div>
           <h1 style={{ margin: 0, fontSize: 24 }}>Goalscorer Discrepancy Tracker</h1>
           <p style={{ margin: "4px 0 0", color: "#666", fontSize: 14 }}>
-            Live cross-source goal monitor ({leagues.length} leagues â€¢ 5-min poll â€¢ Last synced {lastChecked})
+            Live cross-source goal monitor ({leagues.length} leagues  5-min poll  Last synced {lastChecked})
           </p>
         </div>
         <button onClick={() => loadData(false)} style={{ padding: "8px 14px", cursor: "pointer" }}>
@@ -156,7 +188,7 @@ export function App() {
           >
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
               <strong>
-                [{row.league_code}] {row.home_team} vs {row.away_team} â€” {row.scoring_team} Goal #{row.goal_seq} ({row.minute}&apos;)
+                [{row.league_code}] {row.home_team} vs {row.away_team}  {row.scoring_team} Goal #{row.goal_seq} ({row.minute}&apos;)
               </strong>
               <span
                 style={{
@@ -164,17 +196,33 @@ export function App() {
                   color: row.has_discrepancy ? "#b91c1c" : "#15803d",
                 }}
               >
-                {row.has_discrepancy ? "DISCREPANCY" : "ALIGNED"} â€¢ {row.status}
+                {row.has_discrepancy ? "DISCREPANCY" : "ALIGNED"}  {row.status}
               </span>
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, fontSize: 13 }}>
               {SOURCES.map((src) => {
                 const reading = row.readings?.[src];
+  const [clearing, setClearing] = useState(false);
+
+  const handleHardDelete = async () => {
+    if (!window.confirm("Hard delete all stored matches and goal readings from the database?")) return;
+    setClearing(true);
+    try {
+      const res = await fetch("/api/clear", { method: "DELETE" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      window.location.reload();
+    } catch (err) {
+      alert(`Hard delete failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setClearing(false);
+    }
+  };
+
                 return (
                   <div key={src} style={{ padding: "6px 10px", background: "#f9fafb", borderRadius: 6 }}>
                     <div style={{ fontWeight: 600, textTransform: "capitalize" }}>{src}</div>
-                    <div>{reading ? `${reading.normalizedPlayer} (${reading.minute}')` : "â€”"}</div>
+                    <div>{reading ? `${reading.normalizedPlayer} (${reading.minute}')` : ""}</div>
                   </div>
                 );
               })}
