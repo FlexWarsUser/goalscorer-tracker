@@ -86,21 +86,6 @@ export function App() {
     const id = window.setInterval(() => {
       loadData(true);
     }, autoRefreshSec * 1000);
-  const [clearing, setClearing] = useState(false);
-
-  const handleHardDelete = async () => {
-    if (!window.confirm("Hard delete all stored matches and goal readings from the database?")) return;
-    setClearing(true);
-    try {
-      const res = await fetch("/api/clear", { method: "DELETE" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      window.location.reload();
-    } catch (err) {
-      alert(`Hard delete failed: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setClearing(false);
-    }
-  };
 
     return () => window.clearInterval(id);
   }, [autoRefreshSec, league, onlyDiscrepancies]);
@@ -119,8 +104,6 @@ export function App() {
       setClearing(false);
     }
   };
-
-
   return (
     <div style={{ maxWidth: 1120, margin: "0 auto", padding: 24, fontFamily: "system-ui, sans-serif" }}>
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
@@ -133,6 +116,23 @@ export function App() {
         <button onClick={() => loadData(false)} style={{ padding: "8px 14px", cursor: "pointer" }}>
           Refresh Now
         </button>
+          <button
+            type="button"
+            onClick={handleHardDelete}
+            disabled={clearing}
+            style={{
+              marginLeft: "8px",
+              padding: "8px 14px",
+              backgroundColor: "#dc2626",
+              color: "#ffffff",
+              border: "1px solid #b91c1c",
+              borderRadius: "4px",
+              fontWeight: 600,
+              cursor: clearing ? "not-allowed" : "pointer",
+            }}
+          >
+            {clearing ? "Deleting..." : "Hard Delete"}
+          </button>
       </header>
 
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center", marginBottom: 20 }}>
@@ -203,22 +203,6 @@ export function App() {
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, fontSize: 13 }}>
               {SOURCES.map((src) => {
                 const reading = row.readings?.[src];
-  const [clearing, setClearing] = useState(false);
-
-  const handleHardDelete = async () => {
-    if (!window.confirm("Hard delete all stored matches and goal readings from the database?")) return;
-    setClearing(true);
-    try {
-      const res = await fetch("/api/clear", { method: "DELETE" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      window.location.reload();
-    } catch (err) {
-      alert(`Hard delete failed: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setClearing(false);
-    }
-  };
-
                 return (
                   <div key={src} style={{ padding: "6px 10px", background: "#f9fafb", borderRadius: 6 }}>
                     <div style={{ fontWeight: 600, textTransform: "capitalize" }}>{src}</div>
