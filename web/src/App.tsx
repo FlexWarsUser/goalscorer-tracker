@@ -110,7 +110,7 @@ export function App() {
         <div>
           <h1 style={{ margin: 0, fontSize: 24 }}>Goalscorer Discrepancy Tracker</h1>
           <p style={{ margin: "4px 0 0", color: "#666", fontSize: 14 }}>
-            Live cross-source goal monitor ({leagues.length} leagues • 5-min poll • Last synced {lastChecked})
+            Live cross-source goal monitor ({leagues.length} leagues â€¢ 5-min poll â€¢ Last synced {lastChecked})
           </p>
         </div>
         <button onClick={() => loadData(false)} style={{ padding: "8px 14px", cursor: "pointer" }}>
