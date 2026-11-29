@@ -110,6 +110,7 @@ async function fetchSofascoreGoals(homeTeam: string, awayTeam: string): Promise<
   for (const d of dates) {
     const raw = await getCachedBody(`https://www.sofascore.com/api/v1/sport/football/scheduled-events/${d}`, {
       Referer: "https://www.sofascore.com/",
+      Origin: "https://www.sofascore.com",
     });
     if (!raw) continue;
     try {
@@ -138,6 +139,7 @@ async function fetchSofascoreGoals(homeTeam: string, awayTeam: string): Promise<
 
   const incRaw = await getCachedBody(`https://www.sofascore.com/api/v1/event/${eventId}/incidents`, {
     Referer: "https://www.sofascore.com/",
+    Origin: "https://www.sofascore.com",
   });
   if (!incRaw) return [];
 
@@ -348,6 +350,44 @@ async function fetchBesoccerGoals(
   return goals;
 }
 
+async function fetchOptaGoals(
+  homeTeam: string,
+  awayTeam: string,
+  sourceUrls: Record<string, string>
+): Promise<RawGoalEvent[]> {
+  const url = sourceUrls.opta || "https://optaplayerstats.statsperform.com/en_GB/soccer";
+  const html = await getCachedBody(url, { Referer: "https://optaplayerstats.statsperform.com/" });
+  if (!html) return [];
+
+  const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  const pos = text.toLowerCase().indexOf(homeTeam.toLowerCase().split(" ")[0]);
+  if (pos === -1) return [];
+
+  const block = text.slice(pos, pos + 1500);
+  if (!block.toLowerCase().includes(awayTeam.toLowerCase().split(" ")[0])) return [];
+
+  const re = /([A-Z][a-zÀ-ÿ'-]+(?:\s+[A-Z][a-zÀ-ÿ'-]+){0,2})\s*\((\d{1,3}(?:\+\d+)?)'(?:\s*(og|own goal|pen))?\)/gi;
+  const goals: RawGoalEvent[] = [];
+  let hSeq = 0;
+  let aSeq = 0;
+  let m: RegExpExecArray | null;
+
+  while ((m = re.exec(block)) !== null) {
+    const player = m[1].trim();
+    const minute = parseInt(m[2].split("+")[0], 10);
+    const isOwnGoal = Boolean(m[3] && /og|own/i.test(m[3]));
+    const isAway = awayTeam.toLowerCase().includes(player.toLowerCase().split(" ")[0]);
+    goals.push({
+      scoringTeam: isAway ? awayTeam : homeTeam,
+      goalSeq: isAway ? ++aSeq : ++hSeq,
+      minute,
+      rawScorer: player,
+      isOwnGoal,
+    });
+  }
+  return goals;
+}
+
 export async function extractSourceGoals(
   source: SourceName,
   _matchKey: string,
@@ -361,5 +401,6 @@ export async function extractSourceGoals(
   if (source === "sofascore") return fetchSofascoreGoals(homeTeam, awayTeam);
   if (source === "365scores") return fetch365scoresGoals(homeTeam, awayTeam, sourceUrls);
   if (source === "besoccer") return fetchBesoccerGoals(homeTeam, awayTeam, sourceUrls);
+  if (source === "opta") return fetchOptaGoals(homeTeam, awayTeam, sourceUrls);
   return [];
 }
