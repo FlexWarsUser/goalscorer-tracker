@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@types/pg": "^8.23.1",
     "@vercel/node": "^34.0.0",
     "pg": "^8.23.1",
