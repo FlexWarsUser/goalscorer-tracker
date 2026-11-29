@@ -1,11 +1,4 @@
-import { RawGoalEvent, SourceName, cleanName } from "./normalizer";
-
-function clubMatch(a: string, b: string): boolean {
-  const ca = cleanName(a).replace(/\b(fc|cf|sc|ac|as|afc|utd|united|city|town|rovers|albion|wanderers)\b/g, "").trim();
-  const cb = cleanName(b).replace(/\b(fc|cf|sc|ac|as|afc|utd|united|city|town|rovers|albion|wanderers)\b/g, "").trim();
-  if (!ca || !cb) return false;
-  return ca === cb || ca.includes(cb) || cb.includes(ca);
-}
+import { RawGoalEvent, SourceName } from "./normalizer";
 
 const BROWSER_HEADERS = {
   "User-Agent":
@@ -13,10 +6,14 @@ const BROWSER_HEADERS = {
   Accept: "application/json, text/html, */*",
 };
 
-async function fetch365Goals(matchKey: string, homeTeam: string, awayTeam: string): Promise<RawGoalEvent[]> {
-  const idMatch = matchKey.match(/_365_(\d+)$/);
-  if (!idMatch) return [];
-  const gameId = idMatch[1];
+async function fetch365Goals(
+  matchKey: string,
+  homeTeam: string,
+  awayTeam: string,
+  sourceUrls: Record<string, string>
+): Promise<RawGoalEvent[]> {
+  const gameId = sourceUrls["365scores_game_id"] || matchKey.match(/_365_(\d+)$/)?.[1];
+  if (!gameId) return [];
 
   try {
     const res = await fetch(`https://webws.365scores.com/web/game/?gameId=${gameId}`, {
@@ -68,60 +65,62 @@ async function fetch365Goals(matchKey: string, homeTeam: string, awayTeam: strin
   }
 }
 
-let sofaLiveCache: { ts: number; events: Array<{ id: number; homeTeam?: { name?: string }; awayTeam?: { name?: string } }> } | null = null;
+interface LivescoreIncidentItem {
+  Min?: number;
+  Nm?: number;
+  Fn?: string;
+  Ln?: string;
+  Pn?: string;
+  IT?: number;
+  Incs?: LivescoreIncidentItem[];
+}
 
-async function fetchSofascoreGoals(homeTeam: string, awayTeam: string): Promise<RawGoalEvent[]> {
+async function fetchLivescoreGoals(
+  homeTeam: string,
+  awayTeam: string,
+  sourceUrls: Record<string, string>
+): Promise<RawGoalEvent[]> {
+  const eid = sourceUrls.livescore_eid;
+  if (!eid) return [];
+
   try {
-    if (!sofaLiveCache || Date.now() - sofaLiveCache.ts > 60_000) {
-      const today = new Date().toISOString().slice(0, 10);
-      const res = await fetch(`https://api.sofascore.com/api/v1/sport/football/scheduled-events/${today}`, {
-        headers: BROWSER_HEADERS,
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!res.ok) return [];
-      const json = (await res.json()) as {
-        events?: Array<{ id: number; homeTeam?: { name?: string }; awayTeam?: { name?: string } }>;
-      };
-      sofaLiveCache = { ts: Date.now(), events: json.events ?? [] };
-    }
-
-    const matched = sofaLiveCache.events.find(
-      (e) =>
-        clubMatch(e.homeTeam?.name ?? "", homeTeam) &&
-        clubMatch(e.awayTeam?.name ?? "", awayTeam)
-    );
-    if (!matched) return [];
-
-    const incRes = await fetch(`https://api.sofascore.com/api/v1/event/${matched.id}/incidents`, {
+    const res = await fetch(`https://prod-public-api.livescore.com/v1/api/app/scoreboard/soccer/${eid}`, {
       headers: BROWSER_HEADERS,
       signal: AbortSignal.timeout(8000),
     });
-    if (!incRes.ok) return [];
-    const incJson = (await incRes.json()) as {
-      incidents?: Array<{
-        incidentType?: string;
-        incidentClass?: string;
-        isHome?: boolean;
-        time?: number;
-        player?: { name?: string };
-      }>;
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      "Incs-s"?: Record<string, LivescoreIncidentItem[]>;
     };
 
-    const rawIncidents = (incJson.incidents ?? [])
-      .filter((i) => i.incidentType === "goal")
-      .reverse();
+    const topItems = Object.values(data["Incs-s"] ?? {}).flat();
+    const flattened: LivescoreIncidentItem[] = [];
+    for (const item of topItems) {
+      if (Array.isArray(item.Incs)) {
+        flattened.push(...item.Incs);
+      } else {
+        flattened.push(item);
+      }
+    }
+
+    // IT codes on Livescore: 36 = Goal, 37 = Penalty goal, 39 = Own goal (63 = Assist, ignored)
+    const goalIncs = flattened
+      .filter((i) => i.IT === 36 || i.IT === 37 || i.IT === 39)
+      .sort((a, b) => Number(a.Min ?? 0) - Number(b.Min ?? 0));
 
     let hSeq = 0;
     let aSeq = 0;
 
-    return rawIncidents.map((g) => {
-      const isHome = Boolean(g.isHome);
+    return goalIncs.map((g) => {
+      const isHome = g.Nm === 1;
+      const isOwnGoal = g.IT === 39;
+      const fullName = [g.Fn, g.Ln].filter(Boolean).join(" ").trim() || g.Pn || "Pending";
       return {
         scoringTeam: isHome ? homeTeam : awayTeam,
         goalSeq: isHome ? ++hSeq : ++aSeq,
-        minute: Number(g.time ?? 0),
-        rawScorer: String(g.player?.name ?? "Pending"),
-        isOwnGoal: g.incidentClass === "ownGoal",
+        minute: Number(g.Min ?? 0),
+        rawScorer: fullName,
+        isOwnGoal,
       };
     });
   } catch {
@@ -143,7 +142,6 @@ async function fetchHtmlFeedGoals(
     if (!res.ok) return [];
     const html = await res.text();
 
-    // Parse embedded JSON goal payloads if present in SSR state
     const jsonMatch = html.match(/"goals"\s*:\s*(\[[\s\S]*?\])/);
     if (jsonMatch) {
       const parsed = JSON.parse(jsonMatch[1]) as Array<{
@@ -181,10 +179,10 @@ export async function extractSourceGoals(
   sourceUrls: Record<string, string>
 ): Promise<RawGoalEvent[]> {
   if (source === "365scores") {
-    return fetch365Goals(matchKey, homeTeam, awayTeam);
+    return fetch365Goals(matchKey, homeTeam, awayTeam, sourceUrls);
   }
-  if (source === "sofascore") {
-    return fetchSofascoreGoals(homeTeam, awayTeam);
+  if (source === "livescore") {
+    return fetchLivescoreGoals(homeTeam, awayTeam, sourceUrls);
   }
   return fetchHtmlFeedGoals(sourceUrls[source] ?? "", homeTeam, awayTeam);
 }

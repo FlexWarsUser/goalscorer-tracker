@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import dotenv from "dotenv";
 import { initSchema, pool } from "./db";
-import { discoverLeagueMatches, LeagueConfig } from "./discover";
+import { discoverAllMatches, LeagueConfig } from "./discover";
 import { ALL_SOURCES, SourceName, RawGoalEvent } from "./normalizer";
 import { extractSourceGoals } from "./parsers";
 import { MatchRow, recordGoalReadings } from "./tracker";
@@ -19,21 +19,19 @@ async function runPoll(): Promise<void> {
 
   console.log(`Loaded ${leagues.length} enabled leagues.`);
 
-  let discoveredTotal = 0;
-  for (const league of leagues) {
-    const count = await discoverLeagueMatches(league);
-    discoveredTotal += count;
-  }
-  console.log(`Discovered/synced ${discoveredTotal} matches across enabled leagues.`);
+  const discoveredTotal = await discoverAllMatches(leagues);
+  console.log(`Discovered/synced ${discoveredTotal} matches across today/tomorrow.`);
 
   const forceRun = process.env.FORCE_RUN === "true";
 
   const { rows } = await pool.query<MatchRow>(
     forceRun
-      ? `SELECT * FROM matches ORDER BY kickoff_utc DESC LIMIT 50`
+      ? `SELECT * FROM matches
+         WHERE kickoff_utc BETWEEN NOW() - INTERVAL '24 hours' AND NOW() + INTERVAL '6 hours'
+         ORDER BY kickoff_utc DESC LIMIT 60`
       : `SELECT * FROM matches
          WHERE status = 'LIVE'
-            OR (status = 'SCHEDULED' AND kickoff_utc <= NOW() + INTERVAL '15 minutes')
+            OR (status = 'SCHEDULED' AND kickoff_utc <= NOW() + INTERVAL '15 minutes' AND kickoff_utc >= NOW() - INTERVAL '4 hours')
             OR (status = 'FT' AND finished_at >= NOW() - INTERVAL '45 minutes')`
   );
 
@@ -59,7 +57,7 @@ async function runPoll(): Promise<void> {
 
     if (Object.keys(sourceReadings).length > 0) {
       await recordGoalReadings(match, sourceReadings);
-      console.log(`Updated readings for ${match.match_key} (${match.home_team} vs ${match.away_team})`);
+      console.log(`Updated readings for ${match.match_key} (${match.home_team} vs ${match.away_team}): sources=${Object.keys(sourceReadings).join(",")}`);
     }
   }
 }
