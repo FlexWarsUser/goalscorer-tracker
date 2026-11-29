@@ -20,7 +20,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         SELECT gd.id, gd.match_key, m.league_code, m.home_team, m.away_team, gd.scoring_team,
                gd.goal_seq, gd.minute,
                COALESCE((gd.readings->'livescore'->>'isOwnGoal')::boolean, false) AS is_own_goal,
-               gd.readings, gd.has_discrepancy, gd.first_detected_at, gd.updated_at
+               gd.readings, gd.has_discrepancy, gd.updated_at
         FROM goal_discrepancies gd
         JOIN matches m ON m.match_key = gd.match_key
         WHERE m.league_code = ${league} AND gd.has_discrepancy = true
@@ -32,7 +32,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         SELECT gd.id, gd.match_key, m.league_code, m.home_team, m.away_team, gd.scoring_team,
                gd.goal_seq, gd.minute,
                COALESCE((gd.readings->'livescore'->>'isOwnGoal')::boolean, false) AS is_own_goal,
-               gd.readings, gd.has_discrepancy, gd.first_detected_at, gd.updated_at
+               gd.readings, gd.has_discrepancy, gd.updated_at
         FROM goal_discrepancies gd
         JOIN matches m ON m.match_key = gd.match_key
         WHERE m.league_code = ${league}
@@ -44,7 +44,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         SELECT gd.id, gd.match_key, m.league_code, m.home_team, m.away_team, gd.scoring_team,
                gd.goal_seq, gd.minute,
                COALESCE((gd.readings->'livescore'->>'isOwnGoal')::boolean, false) AS is_own_goal,
-               gd.readings, gd.has_discrepancy, gd.first_detected_at, gd.updated_at
+               gd.readings, gd.has_discrepancy, gd.updated_at
         FROM goal_discrepancies gd
         JOIN matches m ON m.match_key = gd.match_key
         WHERE gd.has_discrepancy = true
@@ -56,7 +56,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         SELECT gd.id, gd.match_key, m.league_code, m.home_team, m.away_team, gd.scoring_team,
                gd.goal_seq, gd.minute,
                COALESCE((gd.readings->'livescore'->>'isOwnGoal')::boolean, false) AS is_own_goal,
-               gd.readings, gd.has_discrepancy, gd.first_detected_at, gd.updated_at
+               gd.readings, gd.has_discrepancy, gd.updated_at
         FROM goal_discrepancies gd
         JOIN matches m ON m.match_key = gd.match_key
         ORDER BY gd.has_discrepancy DESC, gd.updated_at DESC
