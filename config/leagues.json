@@ -7,35 +7,204 @@
       "livescore": "https://www.livescore.com/en/football/england/premier-league/",
       "flashscore": "https://www.flashscore.com/football/england/premier-league/",
       "futbol24": "https://www.futbol24.com/national/England/Premier-League/",
-      "sofascore": "https://www.sofascore.com/football/england/premier-league",
+      "sofascore": "https://www.sofascore.com/tournament/football/england/premier-league/17",
       "365scores": "https://webws.365scores.com/web/games/current/?competitions=7",
       "besoccer": "https://www.besoccer.com/competition/premier_league"
     }
   },
   {
-    "code": "EFL1",
+    "code": "EFL_CH",
     "name": "Championship",
     "enabled": true,
     "sources": {
       "livescore": "https://www.livescore.com/en/football/england/championship/",
       "flashscore": "https://www.flashscore.com/football/england/championship/",
       "futbol24": "https://www.futbol24.com/national/England/Championship/",
-      "sofascore": "https://www.sofascore.com/football/england/championship",
+      "sofascore": "https://www.sofascore.com/tournament/football/england/championship/18",
       "365scores": "https://webws.365scores.com/web/games/current/?competitions=8",
       "besoccer": "https://www.besoccer.com/competition/championship"
     }
   },
   {
+    "code": "EFL_L1",
+    "name": "League One",
+    "enabled": true,
+    "sources": {
+      "livescore": "https://www.livescore.com/en/football/england/league-1/",
+      "flashscore": "https://www.flashscore.com/football/england/league-one/",
+      "futbol24": "https://www.futbol24.com/national/England/League-One/",
+      "sofascore": "https://www.sofascore.com/tournament/football/england/league-one/24",
+      "365scores": "https://webws.365scores.com/web/games/current/?competitions=9",
+      "besoccer": "https://www.besoccer.com/competition/league_one"
+    }
+  },
+  {
+    "code": "EFL_L2",
+    "name": "League Two",
+    "enabled": true,
+    "sources": {
+      "livescore": "https://www.livescore.com/en/football/england/league-2/",
+      "flashscore": "https://www.flashscore.com/football/england/league-two/",
+      "futbol24": "https://www.futbol24.com/national/England/League-Two/",
+      "sofascore": "https://www.sofascore.com/tournament/football/england/league-two/25",
+      "365scores": "https://webws.365scores.com/web/games/current/?competitions=10",
+      "besoccer": "https://www.besoccer.com/competition/league_two"
+    }
+  },
+  {
+    "code": "SCOT_PREM",
+    "name": "Scottish Premiership",
+    "enabled": true,
+    "sources": {
+      "livescore": "https://www.livescore.com/en/football/scotland/premiership/",
+      "flashscore": "https://www.flashscore.com/football/scotland/premiership/",
+      "futbol24": "https://www.futbol24.com/national/Scotland/Premier-League/",
+      "sofascore": "https://www.sofascore.com/tournament/football/scotland/premiership/36",
+      "365scores": "https://webws.365scores.com/web/games/current/?competitions=39",
+      "besoccer": "https://www.besoccer.com/competition/scottish_premier_league"
+    }
+  },
+  {
     "code": "LALIGA",
-    "name": "La Liga",
+    "name": "Spain La Liga",
     "enabled": true,
     "sources": {
       "livescore": "https://www.livescore.com/en/football/spain/laliga/",
       "flashscore": "https://www.flashscore.com/football/spain/laliga/",
       "futbol24": "https://www.futbol24.com/national/Spain/Primera-Division/",
-      "sofascore": "https://www.sofascore.com/football/spain/laliga",
+      "sofascore": "https://www.sofascore.com/tournament/football/spain/laliga/8",
       "365scores": "https://webws.365scores.com/web/games/current/?competitions=11",
       "besoccer": "https://www.besoccer.com/competition/primera_division"
+    }
+  },
+  {
+    "code": "BUNDESLIGA",
+    "name": "Germany Bundesliga",
+    "enabled": true,
+    "sources": {
+      "livescore": "https://www.livescore.com/en/football/germany/bundesliga/",
+      "flashscore": "https://www.flashscore.com/football/germany/bundesliga/",
+      "futbol24": "https://www.futbol24.com/national/Germany/Bundesliga/",
+      "sofascore": "https://www.sofascore.com/tournament/football/germany/bundesliga/35",
+      "365scores": "https://webws.365scores.com/web/games/current/?competitions=25",
+      "besoccer": "https://www.besoccer.com/competition/bundesliga"
+    }
+  },
+  {
+    "code": "LIGUE1",
+    "name": "France Ligue 1",
+    "enabled": true,
+    "sources": {
+      "livescore": "https://www.livescore.com/en/football/france/ligue-1/",
+      "flashscore": "https://www.flashscore.com/football/france/ligue-1/",
+      "futbol24": "https://www.futbol24.com/national/France/Ligue-1/",
+      "sofascore": "https://www.sofascore.com/tournament/football/france/ligue-1/34",
+      "365scores": "https://webws.365scores.com/web/games/current/?competitions=35",
+      "besoccer": "https://www.besoccer.com/competition/ligue_1"
+    }
+  },
+  {
+    "code": "SERIEA",
+    "name": "Italy Serie A",
+    "enabled": true,
+    "sources": {
+      "livescore": "https://www.livescore.com/en/football/italy/serie-a/",
+      "flashscore": "https://www.flashscore.com/football/italy/serie-a/",
+      "futbol24": "https://www.futbol24.com/national/Italy/Serie-A/",
+      "sofascore": "https://www.sofascore.com/tournament/football/italy/serie-a/23",
+      "365scores": "https://webws.365scores.com/web/games/current/?competitions=17",
+      "besoccer": "https://www.besoccer.com/competition/serie_a"
+    }
+  },
+  {
+    "code": "EREDIVISIE",
+    "name": "Netherlands Eredivisie",
+    "enabled": true,
+    "sources": {
+      "livescore": "https://www.livescore.com/en/football/netherlands/eredivisie/",
+      "flashscore": "https://www.flashscore.com/football/netherlands/eredivisie/",
+      "futbol24": "https://www.futbol24.com/national/Netherlands/Eredivisie/",
+      "sofascore": "https://www.sofascore.com/tournament/football/netherlands/eredivisie/37",
+      "365scores": "https://webws.365scores.com/web/games/current/?competitions=55",
+      "besoccer": "https://www.besoccer.com/competition/eredivisie"
+    }
+  },
+  {
+    "code": "PRIMEIRA",
+    "name": "Portugal Primeira Liga",
+    "enabled": true,
+    "sources": {
+      "livescore": "https://www.livescore.com/en/football/portugal/primeira-liga/",
+      "flashscore": "https://www.flashscore.com/football/portugal/primeira-liga/",
+      "futbol24": "https://www.futbol24.com/national/Portugal/Primeira-Liga/",
+      "sofascore": "https://www.sofascore.com/tournament/football/portugal/liga-portugal/238",
+      "365scores": "https://webws.365scores.com/web/games/current/?competitions=72",
+      "besoccer": "https://www.besoccer.com/competition/primeira_liga"
+    }
+  },
+  {
+    "code": "UCL",
+    "name": "UEFA Champions League",
+    "enabled": true,
+    "sources": {
+      "livescore": "https://www.livescore.com/en/football/champions-league/",
+      "flashscore": "https://www.flashscore.com/football/europe/champions-league/",
+      "futbol24": "https://www.futbol24.com/international/UEFA/Champions-League/",
+      "sofascore": "https://www.sofascore.com/tournament/football/europe/uefa-champions-league/7",
+      "365scores": "https://webws.365scores.com/web/games/current/?competitions=572",
+      "besoccer": "https://www.besoccer.com/competition/champions_league"
+    }
+  },
+  {
+    "code": "UEL",
+    "name": "UEFA Europa League",
+    "enabled": true,
+    "sources": {
+      "livescore": "https://www.livescore.com/en/football/europa-league/",
+      "flashscore": "https://www.flashscore.com/football/europe/europa-league/",
+      "futbol24": "https://www.futbol24.com/international/UEFA/Europa-League/",
+      "sofascore": "https://www.sofascore.com/tournament/football/europe/uefa-europa-league/679",
+      "365scores": "https://webws.365scores.com/web/games/current/?competitions=573",
+      "besoccer": "https://www.besoccer.com/competition/uefa_europa_league"
+    }
+  },
+  {
+    "code": "UECL",
+    "name": "UEFA Conference League",
+    "enabled": true,
+    "sources": {
+      "livescore": "https://www.livescore.com/en/football/conference-league/",
+      "flashscore": "https://www.flashscore.com/football/europe/conference-league/",
+      "futbol24": "https://www.futbol24.com/international/UEFA/Europa-Conference-League/",
+      "sofascore": "https://www.sofascore.com/tournament/football/europe/uefa-conference-league/17015",
+      "365scores": "https://webws.365scores.com/web/games/current/?competitions=7685",
+      "besoccer": "https://www.besoccer.com/competition/uefa_conference_league"
+    }
+  },
+  {
+    "code": "MLS",
+    "name": "USA MLS",
+    "enabled": true,
+    "sources": {
+      "livescore": "https://www.livescore.com/en/football/usa/mls/",
+      "flashscore": "https://www.flashscore.com/football/usa/mls/",
+      "futbol24": "https://www.futbol24.com/national/USA/MLS/",
+      "sofascore": "https://www.sofascore.com/tournament/football/usa/mls/242",
+      "365scores": "https://webws.365scores.com/web/games/current/?competitions=104",
+      "besoccer": "https://www.besoccer.com/competition/major_league_soccer"
+    }
+  },
+  {
+    "code": "ALEAGUE",
+    "name": "Australia A-League",
+    "enabled": true,
+    "sources": {
+      "livescore": "https://www.livescore.com/en/football/australia/a-league-men/",
+      "flashscore": "https://www.flashscore.com/football/australia/a-league/",
+      "futbol24": "https://www.futbol24.com/national/Australia/A-League/",
+      "sofascore": "https://www.sofascore.com/tournament/football/australia/a-league/136",
+      "365scores": "https://webws.365scores.com/web/games/current/?competitions=164",
+      "besoccer": "https://www.besoccer.com/competition/a_league"
     }
   }
 ]

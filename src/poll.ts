@@ -2,17 +2,12 @@ import fs from "fs";
 import path from "path";
 import dotenv from "dotenv";
 import { initSchema, pool } from "./db";
-import { ALL_SOURCES, SourceName, fetchGoalsFromSource, RawGoalEvent } from "./normalizer";
+import { discoverLeagueMatches, LeagueConfig } from "./discover";
+import { ALL_SOURCES, SourceName, RawGoalEvent } from "./normalizer";
+import { extractSourceGoals } from "./parsers";
 import { MatchRow, recordGoalReadings } from "./tracker";
 
 dotenv.config();
-
-interface LeagueConfig {
-  code: string;
-  name: string;
-  enabled: boolean;
-  sources: Record<string, string>;
-}
 
 async function runPoll(): Promise<void> {
   await initSchema();
@@ -24,9 +19,15 @@ async function runPoll(): Promise<void> {
 
   console.log(`Loaded ${leagues.length} enabled leagues.`);
 
+  let discoveredTotal = 0;
+  for (const league of leagues) {
+    const count = await discoverLeagueMatches(league);
+    discoveredTotal += count;
+  }
+  console.log(`Discovered/synced ${discoveredTotal} matches across enabled leagues.`);
+
   const forceRun = process.env.FORCE_RUN === "true";
 
-  // Find matches currently live, kicking off within 15m, or finished within the last 45m
   const { rows } = await pool.query<MatchRow>(
     forceRun
       ? `SELECT * FROM matches ORDER BY kickoff_utc DESC LIMIT 50`
@@ -43,8 +44,9 @@ async function runPoll(): Promise<void> {
 
     await Promise.all(
       ALL_SOURCES.map(async (source) => {
-        const events = await fetchGoalsFromSource(
+        const events = await extractSourceGoals(
           source,
+          match.match_key,
           match.home_team,
           match.away_team,
           match.source_urls || {}

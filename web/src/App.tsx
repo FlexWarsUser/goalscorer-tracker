@@ -23,6 +23,12 @@ interface DiscrepancyRow {
   updated_at: string;
 }
 
+interface LeagueOption {
+  code: string;
+  name: string;
+  enabled: boolean;
+}
+
 const SOURCES = [
   "livescore",
   "flashscore",
@@ -34,13 +40,23 @@ const SOURCES = [
 
 export function App() {
   const [rows, setRows] = useState<DiscrepancyRow[]>([]);
+  const [leagues, setLeagues] = useState<LeagueOption[]>([]);
   const [league, setLeague] = useState<string>("ALL");
   const [onlyDiscrepancies, setOnlyDiscrepancies] = useState<boolean>(false);
+  const [autoRefreshSec, setAutoRefreshSec] = useState<number>(120);
+  const [lastChecked, setLastChecked] = useState<string>(new Date().toLocaleTimeString());
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  async function loadData() {
-    setLoading(true);
+  useEffect(() => {
+    fetch("/leagues.json")
+      .then((r) => r.json())
+      .then((data: LeagueOption[]) => setLeagues(data.filter((l) => l.enabled)))
+      .catch(() => setLeagues([]));
+  }, []);
+
+  async function loadData(silent = false) {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams({
@@ -53,16 +69,25 @@ export function App() {
       }
       const data = (await res.json()) as { rows: DiscrepancyRow[] };
       setRows(data.rows ?? []);
+      setLastChecked(new Date().toLocaleTimeString());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 
   useEffect(() => {
-    loadData();
+    loadData(false);
   }, [league, onlyDiscrepancies]);
+
+  useEffect(() => {
+    if (autoRefreshSec <= 0) return;
+    const id = window.setInterval(() => {
+      loadData(true);
+    }, autoRefreshSec * 1000);
+    return () => window.clearInterval(id);
+  }, [autoRefreshSec, league, onlyDiscrepancies]);
 
   return (
     <div style={{ maxWidth: 1120, margin: "0 auto", padding: 24, fontFamily: "system-ui, sans-serif" }}>
@@ -70,22 +95,34 @@ export function App() {
         <div>
           <h1 style={{ margin: 0, fontSize: 24 }}>Goalscorer Discrepancy Tracker</h1>
           <p style={{ margin: "4px 0 0", color: "#666", fontSize: 14 }}>
-            Cross-source goal attribution monitor (Livescore, Flashscore, Futbol24, Sofascore, 365scores, BeSoccer)
+            Live cross-source goal monitor ({leagues.length} leagues • 5-min poll • Last synced {lastChecked})
           </p>
         </div>
-        <button onClick={loadData} style={{ padding: "8px 14px", cursor: "pointer" }}>
-          Refresh
+        <button onClick={() => loadData(false)} style={{ padding: "8px 14px", cursor: "pointer" }}>
+          Refresh Now
         </button>
       </header>
 
-      <div style={{ display: "flex", gap: 16, alignItems: "center", marginBottom: 20 }}>
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center", marginBottom: 20 }}>
         <label>
           League:{" "}
           <select value={league} onChange={(e) => setLeague(e.target.value)}>
-            <option value="ALL">All Leagues</option>
-            <option value="EPL">Premier League (EPL)</option>
-            <option value="EFL1">Championship (EFL1)</option>
-            <option value="LALIGA">La Liga (LALIGA)</option>
+            <option value="ALL">All Leagues ({leagues.length})</option>
+            {leagues.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.name} ({l.code})
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          Auto-refresh:{" "}
+          <select value={autoRefreshSec} onChange={(e) => setAutoRefreshSec(Number(e.target.value))}>
+            <option value={60}>Every 60s</option>
+            <option value={120}>Every 2m</option>
+            <option value={300}>Every 5m</option>
+            <option value={0}>Off</option>
           </select>
         </label>
 
@@ -127,7 +164,7 @@ export function App() {
                   color: row.has_discrepancy ? "#b91c1c" : "#15803d",
                 }}
               >
-                {row.has_discrepancy ? "DISCREPANCY" : "ALIGNED"}
+                {row.has_discrepancy ? "DISCREPANCY" : "ALIGNED"} • {row.status}
               </span>
             </div>
 
@@ -141,6 +178,10 @@ export function App() {
                   </div>
                 );
               })}
+            </div>
+
+            <div style={{ marginTop: 8, fontSize: 12, color: "#666" }}>
+              Updated: {new Date(row.updated_at).toLocaleTimeString()}
             </div>
           </div>
         ))}
