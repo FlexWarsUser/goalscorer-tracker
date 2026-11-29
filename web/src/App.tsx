@@ -95,7 +95,7 @@ export function App() {
         <div>
           <h1 style={{ margin: 0, fontSize: 24 }}>Goalscorer Discrepancy Tracker</h1>
           <p style={{ margin: "4px 0 0", color: "#666", fontSize: 14 }}>
-            Live cross-source goal monitor ({leagues.length} leagues • 5-min poll • Last synced {lastChecked})
+            Live cross-source goal monitor ({leagues.length} leagues â€¢ 5-min poll â€¢ Last synced {lastChecked})
           </p>
         </div>
         <button onClick={() => loadData(false)} style={{ padding: "8px 14px", cursor: "pointer" }}>
@@ -156,7 +156,7 @@ export function App() {
           >
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
               <strong>
-                [{row.league_code}] {row.home_team} vs {row.away_team} — {row.scoring_team} Goal #{row.goal_seq} ({row.minute}&apos;)
+                [{row.league_code}] {row.home_team} vs {row.away_team} â€” {row.scoring_team} Goal #{row.goal_seq} ({row.minute}&apos;)
               </strong>
               <span
                 style={{
@@ -164,7 +164,7 @@ export function App() {
                   color: row.has_discrepancy ? "#b91c1c" : "#15803d",
                 }}
               >
-                {row.has_discrepancy ? "DISCREPANCY" : "ALIGNED"} • {row.status}
+                {row.has_discrepancy ? "DISCREPANCY" : "ALIGNED"} â€¢ {row.status}
               </span>
             </div>
 
@@ -174,7 +174,7 @@ export function App() {
                 return (
                   <div key={src} style={{ padding: "6px 10px", background: "#f9fafb", borderRadius: 6 }}>
                     <div style={{ fontWeight: 600, textTransform: "capitalize" }}>{src}</div>
-                    <div>{reading ? `${reading.normalizedPlayer} (${reading.minute}')` : "—"}</div>
+                    <div>{reading ? `${reading.normalizedPlayer} (${reading.minute}')` : "â€”"}</div>
                   </div>
                 );
               })}
