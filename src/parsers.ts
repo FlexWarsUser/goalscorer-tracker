@@ -3,7 +3,8 @@ import { RawGoalEvent, SourceName, cleanName } from "./normalizer";
 const BROWSER_HEADERS = {
   "User-Agent":
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-  Accept: "application/json, text/plain, */*",
+  Accept: "application/json, text/html, */*",
+  "Accept-Language": "en-GB,en;q=0.9",
 };
 
 function clubMatch(a: string, b: string): boolean {
@@ -42,7 +43,7 @@ async function fetchLivescoreGoals(
   try {
     const res = await fetch(`https://prod-public-api.livescore.com/v1/api/app/scoreboard/soccer/${eid}`, {
       headers: BROWSER_HEADERS,
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(7000),
     });
     if (!res.ok) return [];
     const data = (await res.json()) as {
@@ -104,14 +105,14 @@ const ESPN_SLUGS: Record<string, string> = {
 
 interface EspnEvent {
   competitions?: Array<{
-    competitors?: Array<{ homeAway?: string; team?: { id?: string; displayName?: string; shortDisplayName?: string } }>;
+    competitors?: Array<{ homeAway?: string; team?: { id?: string; displayName?: string } }>;
     details?: Array<{
       scoringPlay?: boolean;
       ownGoal?: boolean;
       shootout?: boolean;
       clock?: { value?: number; displayValue?: string };
       team?: { id?: string };
-      athletesInvolved?: Array<{ displayName?: string; shortName?: string }>;
+      athletesInvolved?: Array<{ displayName?: string }>;
     }>;
   }>;
 }
@@ -134,13 +135,13 @@ async function getEspnEvents(slug: string): Promise<EspnEvent[]> {
     try {
       const res = await fetch(
         `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${d}`,
-        { headers: BROWSER_HEADERS, signal: AbortSignal.timeout(8000) }
+        { headers: BROWSER_HEADERS, signal: AbortSignal.timeout(7000) }
       );
       if (!res.ok) continue;
       const json = (await res.json()) as { events?: EspnEvent[] };
       if (Array.isArray(json.events)) allEvents.push(...json.events);
     } catch {
-      // continue on single date timeout
+      // ignore timeout
     }
   }
 
@@ -192,6 +193,71 @@ async function fetchEspnGoals(
   return goals;
 }
 
+const pageCache = new Map<string, { ts: number; text: string }>();
+
+async function getPageText(url: string): Promise<string> {
+  const cached = pageCache.get(url);
+  if (cached && Date.now() - cached.ts < 60_000) {
+    return cached.text;
+  }
+  try {
+    const res = await fetch(url, {
+      headers: BROWSER_HEADERS,
+      signal: AbortSignal.timeout(6500),
+    });
+    if (!res.ok) return "";
+    const html = await res.text();
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    pageCache.set(url, { ts: Date.now(), text });
+    return text;
+  } catch {
+    return "";
+  }
+}
+
+async function fetchHtmlGoalEvents(
+  url: string,
+  homeTeam: string,
+  awayTeam: string
+): Promise<RawGoalEvent[]> {
+  if (!url || !url.startsWith("http")) return [];
+  const text = await getPageText(url);
+  if (!text) return [];
+
+  const homeEsc = homeTeam.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const awayEsc = awayTeam.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const matchPos = text.search(new RegExp(`${homeEsc}|${awayEsc}`, "i"));
+  if (matchPos === -1) return [];
+
+  const windowText = text.slice(Math.max(0, matchPos - 200), matchPos + 2500);
+  const goalRe = /([A-Z][A-Za-zÀ-ÖØ-öø-ÿ'.\-]+(?:\s+[A-Z][A-Za-zÀ-ÖØ-öø-ÿ'.\-]+){0,3})\s*\((\d{1,3}(?:\+\d{1,2})?)'?\s*(og|own goal|pen)?\)/gi;
+
+  let hSeq = 0;
+  let aSeq = 0;
+  const goals: RawGoalEvent[] = [];
+  let m: RegExpExecArray | null;
+
+  while ((m = goalRe.exec(windowText)) !== null) {
+    const player = m[1].trim();
+    const minute = parseInt(m[2].split("+")[0], 10);
+    const tag = (m[3] ?? "").toLowerCase();
+    if (!player || Number.isNaN(minute) || minute > 125) continue;
+
+    const isAway = awayTeam.toLowerCase().includes(player.toLowerCase().split(" ")[0]);
+    const isOwnGoal = tag.includes("og") || tag.includes("own");
+
+    goals.push({
+      scoringTeam: isAway ? awayTeam : homeTeam,
+      goalSeq: isAway ? ++aSeq : ++hSeq,
+      minute,
+      rawScorer: player,
+      isOwnGoal,
+    });
+  }
+
+  return goals;
+}
+
 export async function extractSourceGoals(
   source: SourceName,
   matchKey: string,
@@ -205,5 +271,13 @@ export async function extractSourceGoals(
   if (source === "365scores") {
     return fetchEspnGoals(matchKey, homeTeam, awayTeam);
   }
-  return [];
+
+  const url =
+    sourceUrls[source] ||
+    (source === "futbol24" ? "https://www.futbol24.com/Live/" : "") ||
+    (source === "bbc" ? "https://www.bbc.co.uk/sport/football/scores-fixtures" : "") ||
+    (source === "skysports" ? "https://www.skysports.com/football/live-scores" : "") ||
+    (source === "onefootball" ? "https://onefootball.com/en/matches" : "");
+
+  return fetchHtmlGoalEvents(url, homeTeam, awayTeam);
 }
