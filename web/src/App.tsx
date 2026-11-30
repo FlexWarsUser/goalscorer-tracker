@@ -32,10 +32,13 @@ interface LeagueOption {
 const SOURCES = [
   "livescore",
   "flashscore",
+  "espn",
+  "worldcup26",
   "futbol24",
   "sofascore",
   "365scores",
   "besoccer",
+  "opta",
 ];
 
 export function App() {
@@ -89,19 +92,19 @@ export function App() {
 
     return () => window.clearInterval(id);
   }, [autoRefreshSec, league, onlyDiscrepancies]);
-  const [clearing, setClearing] = useState(false);
+  const [deletingMatchKey, setDeletingMatchKey] = useState<string | null>(null);
 
-  const handleHardDelete = async () => {
-    if (!window.confirm("Hard delete all stored matches and goal readings from the database?")) return;
-    setClearing(true);
+  const handleHardDelete = async (matchKey: string) => {
+    if (!window.confirm(`Hard delete all stored readings for match ${matchKey}?`)) return;
+    setDeletingMatchKey(matchKey);
     try {
-      const res = await fetch("/api/clear", { method: "DELETE" });
+      const res = await fetch(`/api/clear?matchKey=${encodeURIComponent(matchKey)}`, { method: "DELETE" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      window.location.reload();
+      setRows((prev) => prev.filter((r) => r.match_key !== matchKey));
     } catch (err) {
       alert(`Hard delete failed: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
-      setClearing(false);
+      setDeletingMatchKey(null);
     }
   };
   return (
@@ -110,29 +113,12 @@ export function App() {
         <div>
           <h1 style={{ margin: 0, fontSize: 24 }}>Goalscorer Discrepancy Tracker</h1>
           <p style={{ margin: "4px 0 0", color: "#666", fontSize: 14 }}>
-            Live cross-source goal monitor ({leagues.length} leagues â€¢ 5-min poll â€¢ Last synced {lastChecked})
+            Live cross-source goal monitor ({leagues.length} leagues {"\u2022"} 5-min poll {"\u2022"} Last synced {lastChecked})
           </p>
         </div>
         <button onClick={() => loadData(false)} style={{ padding: "8px 14px", cursor: "pointer" }}>
           Refresh Now
         </button>
-          <button
-            type="button"
-            onClick={handleHardDelete}
-            disabled={clearing}
-            style={{
-              marginLeft: "8px",
-              padding: "8px 14px",
-              backgroundColor: "#dc2626",
-              color: "#ffffff",
-              border: "1px solid #b91c1c",
-              borderRadius: "4px",
-              fontWeight: 600,
-              cursor: clearing ? "not-allowed" : "pointer",
-            }}
-          >
-            {clearing ? "Deleting..." : "Hard Delete"}
-          </button>
       </header>
 
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center", marginBottom: 20 }}>
@@ -198,6 +184,24 @@ export function App() {
               >
                 {row.has_discrepancy ? "DISCREPANCY" : "ALIGNED"}  {row.status}
               </span>
+              <button
+                type="button"
+                onClick={() => handleHardDelete(row.match_key)}
+                disabled={deletingMatchKey === row.match_key}
+                style={{
+                  marginLeft: 10,
+                  padding: "3px 8px",
+                  fontSize: 12,
+                  backgroundColor: "#dc2626",
+                  color: "#ffffff",
+                  border: "1px solid #b91c1c",
+                  borderRadius: 4,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                {deletingMatchKey === row.match_key ? "Deleting..." : "Hard Delete"}
+              </button>
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, fontSize: 13 }}>
