@@ -572,7 +572,7 @@ async function fetchBbcGoals(homeTeam: string, awayTeam: string): Promise<RawGoa
 
     const goals: RawGoalEvent[] = [];
     let seq = 0;
-    const re = /([A-Z][A-Za-zÃ€-Ã¿'-]+(?:\s+[A-Z][A-Za-zÃ€-Ã¿'-]+){0,2})\s*\((\d{1,3})(?:\+\d+)?'(?:\s*(og|own goal|pen))?\)/g;
+    const re = /([A-Z][A-Za-z\u00C0-\u00FF'-]+(?:\s+[A-Z][A-Za-z\u00C0-\u00FF'-]+){0,2})\s*\((\d{1,3})(?:\+\d+)?'(?:\s*(og|own goal|pen))?\)/g;
     let m: RegExpExecArray | null;
     while ((m = re.exec(windowText)) !== null) {
       const flag = (m[3] ?? "").toLowerCase();
@@ -607,7 +607,7 @@ async function fetchSkySportsGoals(homeTeam: string, awayTeam: string): Promise<
   const goals: RawGoalEvent[] = [];
   let seq = 0;
   // Matches Sky Score Centre blocks like "Frimpong 25 (og)" or "Son 22" or "Foster 90+4"
-  const re = /\b([A-Z][A-Za-zÃ€-Ã¿'-]+(?:\s+[A-Z][A-Za-zÃ€-Ã¿'-]+)?)\s+(\d{1,3})(?:\+\d+)?(?:\s*\((og|pen)\))?/g;
+  const re = /\b([A-Z][A-Za-z\u00C0-\u00FF'-]+(?:\s+[A-Z][A-Za-z\u00C0-\u00FF'-]+)?)\s+(\d{1,3})(?:\+\d+)?(?:\s*\((og|pen)\))?/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(block)) !== null) {
     const candidate = m[1].trim();
