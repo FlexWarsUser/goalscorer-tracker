@@ -79,7 +79,6 @@ export async function recordGoalReadings(
       const canonicalTeam = canonicalScoringTeam(ev.scoringTeam, match.home_team, match.away_team);
       const reading = normalizeGoal(ev);
 
-      // Find an existing cluster for the same team within ±3 minutes that doesn't already have this source
       const existingCluster = clusters.find(
         (c) =>
           c.scoringTeam === canonicalTeam &&
@@ -99,7 +98,6 @@ export async function recordGoalReadings(
     }
   }
 
-  // Group clusters per team in chronological order and assign goal_seq 1..N
   const byTeam = new Map<string, GoalCluster[]>();
   for (const c of clusters) {
     const list = byTeam.get(c.scoringTeam) ?? [];
@@ -107,7 +105,6 @@ export async function recordGoalReadings(
     byTeam.set(c.scoringTeam, list);
   }
 
-  // Replace stale goal rows for this match so shifted sequence numbers don't linger
   await pool.query("DELETE FROM goal_discrepancies WHERE match_key = $1", [match.match_key]);
 
   for (const [scoringTeam, teamClusters] of byTeam.entries()) {
