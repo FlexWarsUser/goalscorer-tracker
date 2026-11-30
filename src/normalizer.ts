@@ -61,8 +61,11 @@ export function isFuzzySamePlayer(nameA: string, nameB: string, threshold = 0.72
   if (!a || !b) return false;
   if (a === b) return true;
 
-  const tokensA = a.split(/[\s.-]+/).filter(Boolean);
-  const tokensB = b.split(/[\s.-]+/).filter(Boolean);
+  const tokensA = a.split(/[^a-z]+/).filter(Boolean);
+  const tokensB = b.split(/[^a-z]+/).filter(Boolean);
+  const setA = new Set(tokensA);
+  const setB = new Set(tokensB);
+
   const lastA = tokensA[tokensA.length - 1] ?? "";
   const lastB = tokensB[tokensB.length - 1] ?? "";
 
@@ -70,6 +73,27 @@ export function isFuzzySamePlayer(nameA: string, nameB: string, threshold = 0.72
     const firstA = tokensA[0] ?? "";
     const firstB = tokensB[0] ?? "";
     if (!firstA || !firstB || firstA[0] === firstB[0] || a.includes(b) || b.includes(a)) {
+      return true;
+    }
+  }
+
+  // Handle "Correia F." / "F. Correia" vs "Felix Correia" where surname appears in either position
+  const sharedTokens = tokensA.filter((t) => t.length >= 2 && setB.has(t));
+  if (sharedTokens.length > 0) {
+    const initialsA = tokensA.filter((t) => t.length === 1);
+    const initialsB = tokensB.filter((t) => t.length === 1);
+    const nonSharedA = tokensA.filter((t) => t.length >= 2 && !setB.has(t));
+    const nonSharedB = tokensB.filter((t) => t.length >= 2 && !setA.has(t));
+
+    const initialsConflict =
+      initialsA.length > 0 &&
+      initialsB.length > 0 &&
+      !initialsA.some((ia) => initialsB.includes(ia));
+
+    const initialMatchesGivenA = initialsB.some((ib) => nonSharedA.some((na) => na.startsWith(ib)));
+    const initialMatchesGivenB = initialsA.some((ia) => nonSharedB.some((nb) => nb.startsWith(ia)));
+
+    if (!initialsConflict && (initialMatchesGivenA || initialMatchesGivenB || nonSharedA.length === 0 || nonSharedB.length === 0)) {
       return true;
     }
   }
