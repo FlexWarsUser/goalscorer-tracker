@@ -120,11 +120,11 @@ async function getFlashscoreIndex(): Promise<FlashscoreMatchIndex[]> {
     });
     if (!raw || raw.length < 50) continue;
 
-    for (const block of raw.split("~AAÃ·")) {
-      const id = block.split("Â¬")[0]?.trim();
+    for (const block of raw.split("~AAÃƒÂ·")) {
+      const id = block.split("Ã‚Â¬")[0]?.trim();
       if (!id || id.length > 16) continue;
-      const homeMatch = block.match(/Â¬AEÃ·([^Â¬~]+)/);
-      const awayMatch = block.match(/Â¬AFÃ·([^Â¬~]+)/);
+      const homeMatch = block.match(/Ã‚Â¬AEÃƒÂ·([^Ã‚Â¬~]+)/);
+      const awayMatch = block.match(/Ã‚Â¬AFÃƒÂ·([^Ã‚Â¬~]+)/);
       if (homeMatch && awayMatch) {
         matches.push({ id, home: homeMatch[1].trim(), away: awayMatch[1].trim() });
       }
@@ -153,25 +153,27 @@ async function fetchFlashscoreGoals(
   });
   if (!raw || raw.length < 20) return [];
 
+  const normalizedRaw = raw.replace(/\u00c2\u00ac/g, "\u00ac").replace(/\u00c3\u00b7/g, "\u00f7");
   const goals: RawGoalEvent[] = [];
   let hSeq = 0;
   let aSeq = 0;
 
-  for (const record of raw.split("~")) {
-    if (!record.includes("IKÃ·")) continue;
+  for (const record of normalizedRaw.split("~")) {
+    if (!record.includes("IK\u00f7")) continue;
     const fields: Record<string, string> = {};
-    for (const part of record.split("Â¬")) {
-      const sep = part.indexOf("Ã·");
+    for (const part of record.split("\u00ac")) {
+      const sep = part.indexOf("\u00f7");
       if (sep > 0) fields[part.slice(0, sep)] = part.slice(sep + 1);
     }
 
     const incidentKind = (fields.IK ?? "").toLowerCase();
     if (!incidentKind.includes("goal")) continue;
 
-    const isHome = fields.IA === "1";
-    const minute = parseInt((fields.IB ?? "0").replace(/[^0-9]/g, ""), 10) || 0;
+    const isHome = fields.IA === "1" || fields.IA === "home";
+    const rawMin = String(fields.IB ?? "0").split("+")[0];
+    const minute = parseInt(rawMin.replace(/[^0-9]/g, ""), 10) || 0;
     const rawScorer = (fields.IF ?? "").trim();
-    if (!rawScorer) continue;
+    if (!rawScorer || minute <= 0 || minute > 130) continue;
 
     goals.push({
       scoringTeam: isHome ? homeTeam : awayTeam,
@@ -570,7 +572,7 @@ async function fetchBbcGoals(homeTeam: string, awayTeam: string): Promise<RawGoa
 
     const goals: RawGoalEvent[] = [];
     let seq = 0;
-    const re = /([A-Z][A-Za-zÀ-ÿ'-]+(?:\s+[A-Z][A-Za-zÀ-ÿ'-]+){0,2})\s*\((\d{1,3})(?:\+\d+)?'(?:\s*(og|own goal|pen))?\)/g;
+    const re = /([A-Z][A-Za-zÃ€-Ã¿'-]+(?:\s+[A-Z][A-Za-zÃ€-Ã¿'-]+){0,2})\s*\((\d{1,3})(?:\+\d+)?'(?:\s*(og|own goal|pen))?\)/g;
     let m: RegExpExecArray | null;
     while ((m = re.exec(windowText)) !== null) {
       const flag = (m[3] ?? "").toLowerCase();
@@ -605,7 +607,7 @@ async function fetchSkySportsGoals(homeTeam: string, awayTeam: string): Promise<
   const goals: RawGoalEvent[] = [];
   let seq = 0;
   // Matches Sky Score Centre blocks like "Frimpong 25 (og)" or "Son 22" or "Foster 90+4"
-  const re = /\b([A-Z][A-Za-zÀ-ÿ'-]+(?:\s+[A-Z][A-Za-zÀ-ÿ'-]+)?)\s+(\d{1,3})(?:\+\d+)?(?:\s*\((og|pen)\))?/g;
+  const re = /\b([A-Z][A-Za-zÃ€-Ã¿'-]+(?:\s+[A-Z][A-Za-zÃ€-Ã¿'-]+)?)\s+(\d{1,3})(?:\+\d+)?(?:\s*\((og|pen)\))?/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(block)) !== null) {
     const candidate = m[1].trim();
