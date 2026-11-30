@@ -62,7 +62,7 @@ function matchLeagueByStage(stage: LivescoreStage, leagues: LeagueConfig[]): Lea
     { code: "EFL_L1", ccd: "england", scdExact: ["league-1", "league-one"], snmExact: ["league one", "league 1"] },
     { code: "EFL_L2", ccd: "england", scdExact: ["league-2", "league-two"], snmExact: ["league two", "league 2"] },
     { code: "SCOT_PREM", ccd: "scotland", scdExact: ["premiership"], snmExact: ["premiership"] },
-    { code: "LALIGA", ccd: "spain", scdExact: ["laliga", "primera-division"], snmExact: ["laliga", "la liga"] },
+    { code: "LALIGA", ccd: "spain", scdExact: ["laliga", "primera-division"], snmExact: ["primera division"] },
     { code: "BUNDESLIGA", ccd: "germany", scdExact: ["bundesliga"], snmExact: ["bundesliga"] },
     { code: "LIGUE1", ccd: "france", scdExact: ["ligue-1"], snmExact: ["ligue 1"] },
     { code: "SERIEA", ccd: "italy", scdExact: ["serie-a"], snmExact: ["serie a"] },
@@ -78,8 +78,9 @@ function matchLeagueByStage(stage: LivescoreStage, leagues: LeagueConfig[]): Lea
   for (const r of rules) {
     if (ccd !== r.ccd) continue;
     const scdOk = !r.scdExact || r.scdExact.includes(scd);
+    const scd = (stage.Scd ?? "").toLowerCase().trim();
     const snmOk = !r.snmExact || r.snmExact.includes(snm);
-    if (scdOk || snmOk) {
+    if (scd ? scdOk : snmOk) {
       const found = leagues.find((l) => l.code === r.code);
       if (found) return found;
     }
