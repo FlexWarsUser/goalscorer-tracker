@@ -1,6 +1,6 @@
-export type SourceName = "livescore" | "flashscore" | "futbol24" | "sofascore" | "365scores" | "besoccer" | "opta" | "espn" | "worldcup26";
+export type SourceName = "livescore" | "flashscore" | "365scores" | "espn" | "worldcup26" | "fotmob" | "bbc" | "skysports";
 
-export const ALL_SOURCES: SourceName[] = ["livescore", "flashscore", "futbol24", "sofascore", "365scores", "besoccer", "opta", "espn", "worldcup26"];
+export const ALL_SOURCES: SourceName[] = ["livescore", "flashscore", "365scores", "espn", "worldcup26", "fotmob", "bbc", "skysports"];
 
 export interface RawGoalEvent {
   scoringTeam: string;

@@ -120,11 +120,11 @@ async function getFlashscoreIndex(): Promise<FlashscoreMatchIndex[]> {
     });
     if (!raw || raw.length < 50) continue;
 
-    for (const block of raw.split("~AA÷")) {
-      const id = block.split("¬")[0]?.trim();
+    for (const block of raw.split("~AAÃ·")) {
+      const id = block.split("Â¬")[0]?.trim();
       if (!id || id.length > 16) continue;
-      const homeMatch = block.match(/¬AE÷([^¬~]+)/);
-      const awayMatch = block.match(/¬AF÷([^¬~]+)/);
+      const homeMatch = block.match(/Â¬AEÃ·([^Â¬~]+)/);
+      const awayMatch = block.match(/Â¬AFÃ·([^Â¬~]+)/);
       if (homeMatch && awayMatch) {
         matches.push({ id, home: homeMatch[1].trim(), away: awayMatch[1].trim() });
       }
@@ -158,10 +158,10 @@ async function fetchFlashscoreGoals(
   let aSeq = 0;
 
   for (const record of raw.split("~")) {
-    if (!record.includes("IK÷")) continue;
+    if (!record.includes("IKÃ·")) continue;
     const fields: Record<string, string> = {};
-    for (const part of record.split("¬")) {
-      const sep = part.indexOf("÷");
+    for (const part of record.split("Â¬")) {
+      const sep = part.indexOf("Ã·");
       if (sep > 0) fields[part.slice(0, sep)] = part.slice(sep + 1);
     }
 
@@ -483,150 +483,141 @@ async function fetchWorldcup26Goals(
   return [];
 }
 
-async function fetchFutbol24Goals(
-  homeTeam: string,
-  awayTeam: string,
-  sourceUrls: Record<string, string>
-): Promise<RawGoalEvent[]> {
-  const url = sourceUrls.futbol24 || "https://www.futbol24.com/Live/";
-  const html = await getCachedBody(url);
-  if (!html) return [];
-
-  const clean = html.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ");
-  const pos = clean.toLowerCase().indexOf(homeTeam.toLowerCase().split(" ")[0]);
-  if (pos === -1) return [];
-
-  const windowHtml = clean.slice(Math.max(0, pos - 300), pos + 3000);
-  if (!windowHtml.toLowerCase().includes(awayTeam.toLowerCase().split(" ")[0])) return [];
-
-  const text = windowHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  const re = /(\d{1,3}(?:\+\d+)?)'\s*([A-Z][a-zÀ-ÿ'.-]+(?:\s+[A-Z][a-zÀ-ÿ'.-]+){0,2})(?:\s*\((OG|Pen)\))?/g;
-  const goals: RawGoalEvent[] = [];
-  let hSeq = 0;
-  let m: RegExpExecArray | null;
-
-  while ((m = re.exec(text)) !== null) {
-    goals.push({
-      scoringTeam: homeTeam,
-      goalSeq: ++hSeq,
-      minute: parseInt(m[1].split("+")[0], 10),
-      rawScorer: m[2].trim(),
-      isOwnGoal: (m[3] ?? "").toUpperCase() === "OG",
+async function fetchFotmobGoals(homeTeam: string, awayTeam: string): Promise<RawGoalEvent[]> {
+  for (const offsetDays of [-1, 0]) {
+    const d = new Date(Date.now() + offsetDays * 86400_000).toISOString().slice(0, 10).replace(/-/g, "");
+    const raw = await getCachedBody(`https://www.fotmob.com/api/matches?date=${d}`, {
+      Referer: "https://www.fotmob.com/",
+      Origin: "https://www.fotmob.com",
     });
-  }
-  return goals;
-}
+    if (!raw) continue;
+    try {
+      const data = JSON.parse(raw) as {
+        leagues?: Array<{ matches?: Array<{ id?: number; home?: { name?: string }; away?: { name?: string } }> }>;
+      };
+      const allMatches = (data.leagues ?? []).flatMap((l) => l.matches ?? []);
+      const hit = allMatches.find(
+        (m) => clubMatch(m.home?.name ?? "", homeTeam) && clubMatch(m.away?.name ?? "", awayTeam)
+      );
+      if (!hit?.id) continue;
 
-async function fetchSofascoreGoals(homeTeam: string, awayTeam: string): Promise<RawGoalEvent[]> {
-  const today = new Date().toISOString().slice(0, 10);
-  const raw = await getCachedBody(`https://www.sofascore.com/api/v1/sport/football/scheduled-events/${today}`, {
-    Referer: "https://www.sofascore.com/",
-    Origin: "https://www.sofascore.com",
-  });
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw) as {
-      events?: Array<{ id?: number; homeTeam?: { name?: string }; awayTeam?: { name?: string } }>;
-    };
-    const hit = (parsed.events ?? []).find(
-      (e) => clubMatch(e.homeTeam?.name ?? "", homeTeam) && clubMatch(e.awayTeam?.name ?? "", awayTeam)
-    );
-    if (!hit?.id) return [];
-
-    const incRaw = await getCachedBody(`https://www.sofascore.com/api/v1/event/${hit.id}/incidents`, {
-      Referer: "https://www.sofascore.com/",
-      Origin: "https://www.sofascore.com",
-    });
-    if (!incRaw) return [];
-    const incJson = JSON.parse(incRaw) as {
-      incidents?: Array<{
-        incidentType?: string;
-        incidentClass?: string;
-        isHome?: boolean;
-        time?: number;
-        player?: { name?: string };
-      }>;
-    };
-    let hSeq = 0;
-    let aSeq = 0;
-    return (incJson.incidents ?? [])
-      .filter((i) => i.incidentType === "goal")
-      .sort((a, b) => Number(a.time ?? 0) - Number(b.time ?? 0))
-      .map((g) => {
-        const isHome = Boolean(g.isHome);
-        return {
-          scoringTeam: isHome ? homeTeam : awayTeam,
-          goalSeq: isHome ? ++hSeq : ++aSeq,
-          minute: Number(g.time ?? 0),
-          rawScorer: g.player?.name ?? "Pending",
-          isOwnGoal: String(g.incidentClass ?? "").toLowerCase().includes("own"),
-        };
+      const detRaw = await getCachedBody(`https://www.fotmob.com/api/matchDetails?matchId=${hit.id}`, {
+        Referer: "https://www.fotmob.com/",
+        Origin: "https://www.fotmob.com",
       });
-  } catch {
-    return [];
+      if (!detRaw) return [];
+      const det = JSON.parse(detRaw) as {
+        header?: {
+          events?: {
+            homeTeamGoals?: Record<string, Array<{ nameStr?: string; fullName?: string; time?: number; ownGoal?: boolean }>>;
+            awayTeamGoals?: Record<string, Array<{ nameStr?: string; fullName?: string; time?: number; ownGoal?: boolean }>>;
+          };
+        };
+      };
+
+      const goals: RawGoalEvent[] = [];
+      let hSeq = 0;
+      let aSeq = 0;
+
+      const homeGroups = Object.values(det.header?.events?.homeTeamGoals ?? {}).flat();
+      homeGroups.sort((a, b) => Number(a.time ?? 0) - Number(b.time ?? 0));
+      for (const g of homeGroups) {
+        goals.push({
+          scoringTeam: homeTeam,
+          goalSeq: ++hSeq,
+          minute: Number(g.time ?? 0),
+          rawScorer: String(g.fullName || g.nameStr || "Pending"),
+          isOwnGoal: Boolean(g.ownGoal),
+        });
+      }
+
+      const awayGroups = Object.values(det.header?.events?.awayTeamGoals ?? {}).flat();
+      awayGroups.sort((a, b) => Number(a.time ?? 0) - Number(b.time ?? 0));
+      for (const g of awayGroups) {
+        goals.push({
+          scoringTeam: awayTeam,
+          goalSeq: ++aSeq,
+          minute: Number(g.time ?? 0),
+          rawScorer: String(g.fullName || g.nameStr || "Pending"),
+          isOwnGoal: Boolean(g.ownGoal),
+        });
+      }
+
+      return goals;
+    } catch {
+      continue;
+    }
   }
+  return [];
 }
 
-async function fetchBesoccerGoals(
-  homeTeam: string,
-  awayTeam: string,
-  sourceUrls: Record<string, string>
-): Promise<RawGoalEvent[]> {
-  const url = sourceUrls.besoccer_match_url || sourceUrls.besoccer;
-  if (!url) return [];
-  const html = await getCachedBody(url, { Referer: "https://www.besoccer.com/" });
-  if (!html) return [];
-  const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  const re = /([A-Z][a-zÀ-ÿ'-]+(?:\s+[A-Z][a-zÀ-ÿ'-]+){0,2})\s*\((\d{1,3}(?:\+\d+)?)'(?:\s*(og|own goal|pen))?\)/gi;
-  const goals: RawGoalEvent[] = [];
-  let hSeq = 0;
-  let aSeq = 0;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null) {
-    const player = m[1].trim();
-    const minute = parseInt(m[2].split("+")[0], 10);
-    const isOwnGoal = Boolean(m[3] && /og|own/i.test(m[3]));
-    const isAway = awayTeam.toLowerCase().includes(player.toLowerCase().split(" ")[0]);
-    goals.push({
-      scoringTeam: isAway ? awayTeam : homeTeam,
-      goalSeq: isAway ? ++aSeq : ++hSeq,
-      minute,
-      rawScorer: player,
-      isOwnGoal,
+async function fetchBbcGoals(homeTeam: string, awayTeam: string): Promise<RawGoalEvent[]> {
+  for (const offsetDays of [-1, 0]) {
+    const d = new Date(Date.now() + offsetDays * 86400_000).toISOString().slice(0, 10);
+    const html = await getCachedBody(`https://www.bbc.co.uk/sport/football/scores-fixtures/${d}`, {
+      Referer: "https://www.bbc.co.uk/sport/football/scores-fixtures",
     });
+    if (!html) continue;
+
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const homeWord = homeTeam.toLowerCase().split(" ")[0];
+    const awayWord = awayTeam.toLowerCase().split(" ")[0];
+    const idx = text.toLowerCase().indexOf(homeWord);
+    if (idx === -1) continue;
+
+    const windowText = text.slice(Math.max(0, idx - 120), idx + 900);
+    if (!windowText.toLowerCase().includes(awayWord)) continue;
+
+    const goals: RawGoalEvent[] = [];
+    let seq = 0;
+    const re = /([A-Z][A-Za-zÀ-ÿ'-]+(?:\s+[A-Z][A-Za-zÀ-ÿ'-]+){0,2})\s*\((\d{1,3})(?:\+\d+)?'(?:\s*(og|own goal|pen))?\)/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(windowText)) !== null) {
+      const flag = (m[3] ?? "").toLowerCase();
+      goals.push({
+        scoringTeam: homeTeam,
+        goalSeq: ++seq,
+        minute: Number(m[2]),
+        rawScorer: m[1].trim(),
+        isOwnGoal: flag === "og" || flag === "own goal",
+      });
+    }
+    if (goals.length > 0) return goals;
   }
-  return goals;
+  return [];
 }
 
-async function fetchOptaGoals(
-  homeTeam: string,
-  awayTeam: string,
-  sourceUrls: Record<string, string>
-): Promise<RawGoalEvent[]> {
-  const url = sourceUrls.opta || "https://optaplayerstats.statsperform.com/en_GB/soccer";
-  const html = await getCachedBody(url, { Referer: "https://optaplayerstats.statsperform.com/" });
-  if (!html || html.length < 5000) return [];
+async function fetchSkySportsGoals(homeTeam: string, awayTeam: string): Promise<RawGoalEvent[]> {
+  const html = await getCachedBody("https://www.skysports.com/scorecentre", {
+    Referer: "https://www.skysports.com/",
+  });
+  if (!html) return [];
+
   const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  const pos = text.toLowerCase().indexOf(homeTeam.toLowerCase().split(" ")[0]);
-  if (pos === -1) return [];
-  const block = text.slice(pos, pos + 1500);
-  if (!block.toLowerCase().includes(awayTeam.toLowerCase().split(" ")[0])) return [];
-  const re = /([A-Z][a-zÀ-ÿ'-]+(?:\s+[A-Z][a-zÀ-ÿ'-]+){0,2})\s*\((\d{1,3}(?:\+\d+)?)'(?:\s*(og|own goal|pen))?\)/gi;
+  const homeWord = homeTeam.toLowerCase().split(" ")[0];
+  const awayWord = awayTeam.toLowerCase().split(" ")[0];
+  const idx = text.toLowerCase().indexOf(homeWord);
+  if (idx === -1) return [];
+
+  const block = text.slice(idx, idx + 700);
+  if (!block.toLowerCase().includes(awayWord)) return [];
+
   const goals: RawGoalEvent[] = [];
-  let hSeq = 0;
-  let aSeq = 0;
+  let seq = 0;
+  // Matches Sky Score Centre blocks like "Frimpong 25 (og)" or "Son 22" or "Foster 90+4"
+  const re = /\b([A-Z][A-Za-zÀ-ÿ'-]+(?:\s+[A-Z][A-Za-zÀ-ÿ'-]+)?)\s+(\d{1,3})(?:\+\d+)?(?:\s*\((og|pen)\))?/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(block)) !== null) {
-    const player = m[1].trim();
-    const minute = parseInt(m[2].split("+")[0], 10);
-    const isOwnGoal = Boolean(m[3] && /og|own/i.test(m[3]));
-    const isAway = awayTeam.toLowerCase().includes(player.toLowerCase().split(" ")[0]);
+    const candidate = m[1].trim();
+    if (/^(GOAL|HT|FT|OFF|MLS|EPL|LG1)$/i.test(candidate)) continue;
+    const min = Number(m[2]);
+    if (min < 1 || min > 130) continue;
     goals.push({
-      scoringTeam: isAway ? awayTeam : homeTeam,
-      goalSeq: isAway ? ++aSeq : ++hSeq,
-      minute,
-      rawScorer: player,
-      isOwnGoal,
+      scoringTeam: homeTeam,
+      goalSeq: ++seq,
+      minute: min,
+      rawScorer: candidate,
+      isOwnGoal: (m[3] ?? "").toLowerCase() === "og",
     });
   }
   return goals;
@@ -641,12 +632,11 @@ export async function extractSourceGoals(
 ): Promise<RawGoalEvent[]> {
   if (source === "livescore") return fetchLivescoreGoals(homeTeam, awayTeam, sourceUrls);
   if (source === "flashscore") return fetchFlashscoreGoals(homeTeam, awayTeam, sourceUrls);
-  if (source === "futbol24") return fetchFutbol24Goals(homeTeam, awayTeam, sourceUrls);
-  if (source === "sofascore") return fetchSofascoreGoals(homeTeam, awayTeam);
   if (source === "365scores") return fetch365scoresGoals(homeTeam, awayTeam, sourceUrls);
-  if (source === "besoccer") return fetchBesoccerGoals(homeTeam, awayTeam, sourceUrls);
-  if (source === "opta") return fetchOptaGoals(homeTeam, awayTeam, sourceUrls);
   if (source === "espn") return fetchEspnGoals(matchKey, homeTeam, awayTeam);
   if (source === "worldcup26") return fetchWorldcup26Goals(matchKey, homeTeam, awayTeam);
+  if (source === "fotmob") return fetchFotmobGoals(homeTeam, awayTeam);
+  if (source === "bbc") return fetchBbcGoals(homeTeam, awayTeam);
+  if (source === "skysports") return fetchSkySportsGoals(homeTeam, awayTeam);
   return [];
 }

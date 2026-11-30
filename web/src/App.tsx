@@ -32,13 +32,12 @@ interface LeagueOption {
 const SOURCES = [
   "livescore",
   "flashscore",
+  "365scores",
   "espn",
   "worldcup26",
-  "futbol24",
-  "sofascore",
-  "365scores",
-  "besoccer",
-  "opta",
+  "fotmob",
+  "bbc",
+  "skysports",
 ];
 
 export function App() {
