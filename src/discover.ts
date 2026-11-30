@@ -55,6 +55,10 @@ function matchLeagueByStage(stage: LivescoreStage, leagues: LeagueConfig[]): Lea
   const ccd = (stage.Ccd ?? "").toLowerCase();
   const scd = (stage.Scd ?? "").toLowerCase();
   const snm = cleanName(stage.Snm ?? "");
+  const rawStage = `${stage.Scd ?? ""} ${stage.Snm ?? ""}`.toLowerCase();
+  if (/\b(laliga\s*2|segunda|ligapro|liga\s*pro|liga\s*portugal\s*2|liga\s*2)\b/.test(rawStage)) {
+    return null;
+  }
 
   const rules: Array<{ code: string; ccd: string; scdExact?: string[]; snmExact?: string[] }> = [
     { code: "EPL", ccd: "england", scdExact: ["premier-league"], snmExact: ["premier league"] },
@@ -67,7 +71,7 @@ function matchLeagueByStage(stage: LivescoreStage, leagues: LeagueConfig[]): Lea
     { code: "LIGUE1", ccd: "france", scdExact: ["ligue-1"], snmExact: ["ligue 1"] },
     { code: "SERIEA", ccd: "italy", scdExact: ["serie-a"], snmExact: ["serie a"] },
     { code: "EREDIVISIE", ccd: "netherlands", scdExact: ["eredivisie"], snmExact: ["eredivisie"] },
-    { code: "PRIMEIRA", ccd: "portugal", scdExact: ["primeira-liga", "liga-portugal"], snmExact: ["primeira liga", "liga portugal"] },
+    { code: "PRIMEIRA", ccd: "portugal", scdExact: ["primeira-liga", "liga-portugal"], snmExact: ["primeira liga"] },
     { code: "UCL", ccd: "champions-league", scdExact: ["league-stage", "knockout-stage", "play-offs"], snmExact: ["champions league", "league stage"] },
     { code: "UEL", ccd: "europa-league", scdExact: ["league-stage", "knockout-stage", "play-offs"], snmExact: ["europa league", "league stage"] },
     { code: "UECL", ccd: "conference-league", scdExact: ["league-stage", "knockout-stage", "play-offs"], snmExact: ["conference league", "league stage"] },
