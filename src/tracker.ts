@@ -51,7 +51,7 @@ export function detectDiscrepancy(readingsBySource: Record<string, NormalizedRea
       if (!isFuzzySamePlayer(entries[i].normalizedPlayer, entries[j].normalizedPlayer)) {
         return true;
       }
-      if (Math.abs(entries[i].minute - entries[j].minute) > 2) {
+      if (Math.abs(entries[i].minute - entries[j].minute) > 3) {
         return true;
       }
     }
@@ -60,51 +60,70 @@ export function detectDiscrepancy(readingsBySource: Record<string, NormalizedRea
   return false;
 }
 
+interface GoalCluster {
+  scoringTeam: string;
+  anchorMinute: number;
+  readings: Partial<Record<SourceName, NormalizedReading>>;
+}
+
 export async function recordGoalReadings(
   match: MatchRow,
   sourceReadings: Partial<Record<SourceName, RawGoalEvent[]>>
 ): Promise<void> {
-  const grouped = new Map<string, Partial<Record<SourceName, NormalizedReading>>>();
+  const clusters: GoalCluster[] = [];
 
   for (const source of ALL_SOURCES) {
-    const events = sourceReadings[source] ?? [];
-    const byTeam = new Map<string, RawGoalEvent[]>();
+    const events = [...(sourceReadings[source] ?? [])].sort((a, b) => a.minute - b.minute);
 
     for (const ev of events) {
       const canonicalTeam = canonicalScoringTeam(ev.scoringTeam, match.home_team, match.away_team);
-      const list = byTeam.get(canonicalTeam) ?? [];
-      list.push({ ...ev, scoringTeam: canonicalTeam });
-      byTeam.set(canonicalTeam, list);
-    }
+      const reading = normalizeGoal(ev);
 
-    for (const [canonicalTeam, teamEvents] of byTeam.entries()) {
-      const sorted = [...teamEvents].sort((a, b) => a.minute - b.minute);
-      sorted.forEach((ev, idx) => {
-        const slotSeq = idx + 1;
-        const key = `${canonicalTeam}::${slotSeq}`;
-        const existing = grouped.get(key) ?? {};
-        existing[source] = normalizeGoal({ ...ev, goalSeq: slotSeq });
-        grouped.set(key, existing);
-      });
+      // Find an existing cluster for the same team within ±3 minutes that doesn't already have this source
+      const existingCluster = clusters.find(
+        (c) =>
+          c.scoringTeam === canonicalTeam &&
+          !c.readings[source] &&
+          Math.abs(c.anchorMinute - ev.minute) <= 3
+      );
+
+      if (existingCluster) {
+        existingCluster.readings[source] = reading;
+      } else {
+        clusters.push({
+          scoringTeam: canonicalTeam,
+          anchorMinute: ev.minute,
+          readings: { [source]: reading },
+        });
+      }
     }
   }
 
-  for (const [key, readingsMap] of grouped.entries()) {
-    const [scoringTeam, seqStr] = key.split("::");
-    const goalSeq = Number(seqStr);
-    const firstReading = Object.values(readingsMap)[0];
-    const minute = firstReading?.minute ?? 0;
-    const hasDiscrepancy = detectDiscrepancy(readingsMap as Record<string, NormalizedReading>);
+  // Group clusters per team in chronological order and assign goal_seq 1..N
+  const byTeam = new Map<string, GoalCluster[]>();
+  for (const c of clusters) {
+    const list = byTeam.get(c.scoringTeam) ?? [];
+    list.push(c);
+    byTeam.set(c.scoringTeam, list);
+  }
 
-    await pool.query(
-      `INSERT INTO goal_discrepancies (match_key, league_code, scoring_team, goal_seq, minute, readings, has_discrepancy, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, NOW())
-       ON CONFLICT (match_key, scoring_team, goal_seq) DO UPDATE
-       SET minute = EXCLUDED.minute,
-           readings = EXCLUDED.readings,
-           has_discrepancy = EXCLUDED.has_discrepancy,
-           updated_at = NOW()`,
-      [match.match_key, match.league_code, scoringTeam, goalSeq, minute, JSON.stringify(readingsMap), hasDiscrepancy]
-    );
+  // Replace stale goal rows for this match so shifted sequence numbers don't linger
+  await pool.query("DELETE FROM goal_discrepancies WHERE match_key = $1", [match.match_key]);
+
+  for (const [scoringTeam, teamClusters] of byTeam.entries()) {
+    teamClusters.sort((a, b) => a.anchorMinute - b.anchorMinute);
+
+    for (let idx = 0; idx < teamClusters.length; idx++) {
+      const cluster = teamClusters[idx];
+      const goalSeq = idx + 1;
+      const minute = cluster.anchorMinute;
+      const hasDiscrepancy = detectDiscrepancy(cluster.readings as Record<string, NormalizedReading>);
+
+      await pool.query(
+        `INSERT INTO goal_discrepancies (match_key, league_code, scoring_team, goal_seq, minute, readings, has_discrepancy, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, NOW())`,
+        [match.match_key, match.league_code, scoringTeam, goalSeq, minute, JSON.stringify(cluster.readings), hasDiscrepancy]
+      );
+    }
   }
 }
