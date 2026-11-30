@@ -6,6 +6,7 @@ import {
   NormalizedReading,
   normalizeGoal,
   isFuzzySamePlayer,
+  cleanName,
 } from "./normalizer";
 
 export interface MatchRow {
@@ -17,6 +18,25 @@ export interface MatchRow {
   status: string;
   finished_at: string | null;
   source_urls: Record<string, string>;
+}
+
+function canonicalScoringTeam(rawTeam: string, homeTeam: string, awayTeam: string): string {
+  const cleanedTeam = cleanName(rawTeam);
+  if (!cleanedTeam) return homeTeam;
+
+  if (isFuzzySamePlayer(rawTeam, homeTeam)) return homeTeam;
+  if (isFuzzySamePlayer(rawTeam, awayTeam)) return awayTeam;
+
+  const cleanedHome = cleanName(homeTeam);
+  const cleanedAway = cleanName(awayTeam);
+
+  const homeFirstWord = cleanedHome.split(" ")[0] ?? "";
+  const awayFirstWord = cleanedAway.split(" ")[0] ?? "";
+
+  if (homeFirstWord.length >= 4 && cleanedTeam.includes(homeFirstWord)) return homeTeam;
+  if (awayFirstWord.length >= 4 && cleanedTeam.includes(awayFirstWord)) return awayTeam;
+
+  return rawTeam.trim();
 }
 
 export function detectDiscrepancy(readingsBySource: Record<string, NormalizedReading>): boolean {
@@ -48,11 +68,24 @@ export async function recordGoalReadings(
 
   for (const source of ALL_SOURCES) {
     const events = sourceReadings[source] ?? [];
+    const byTeam = new Map<string, RawGoalEvent[]>();
+
     for (const ev of events) {
-      const key = `${ev.scoringTeam}::${ev.goalSeq}`;
-      const existing = grouped.get(key) ?? {};
-      existing[source] = normalizeGoal(ev);
-      grouped.set(key, existing);
+      const canonicalTeam = canonicalScoringTeam(ev.scoringTeam, match.home_team, match.away_team);
+      const list = byTeam.get(canonicalTeam) ?? [];
+      list.push({ ...ev, scoringTeam: canonicalTeam });
+      byTeam.set(canonicalTeam, list);
+    }
+
+    for (const [canonicalTeam, teamEvents] of byTeam.entries()) {
+      const sorted = [...teamEvents].sort((a, b) => a.minute - b.minute);
+      sorted.forEach((ev, idx) => {
+        const slotSeq = idx + 1;
+        const key = `${canonicalTeam}::${slotSeq}`;
+        const existing = grouped.get(key) ?? {};
+        existing[source] = normalizeGoal({ ...ev, goalSeq: slotSeq });
+        grouped.set(key, existing);
+      });
     }
   }
 
