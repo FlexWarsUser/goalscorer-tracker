@@ -29,10 +29,7 @@ async function runPoll(): Promise<void> {
       ? `SELECT * FROM matches
          WHERE kickoff_utc BETWEEN NOW() - INTERVAL '24 hours' AND NOW() + INTERVAL '6 hours'
          ORDER BY kickoff_utc DESC LIMIT 60`
-      : `SELECT * FROM matches
-         WHERE status = 'LIVE'
-            OR (status = 'SCHEDULED' AND kickoff_utc <= NOW() + INTERVAL '15 minutes' AND kickoff_utc >= NOW() - INTERVAL '4 hours')
-            OR (status = 'FT' AND finished_at >= NOW() - INTERVAL '45 minutes')`
+      : `SELECT * FROM matches WHERE status = 'LIVE'`
   );
 
   console.log(`Active matches to poll: ${rows.length} (FORCE_RUN=${forceRun})`);
